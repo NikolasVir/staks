@@ -7,7 +7,12 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { WorkspaceStore } from '../../../core/data/workspace-store';
 import { formatRelativeTime, renderMarkdown } from '../../../core/data/markdown';
-import { STATUS_LIST, STATUS_MAP, TicketStatus } from '../../../core/models/workspace.model';
+import {
+  isTicketArchived,
+  STATUS_LIST,
+  STATUS_MAP,
+  TicketStatus,
+} from '../../../core/models/workspace.model';
 import { openConfirmDialog } from '../dialog-helpers';
 
 export interface TicketDialogData {
@@ -42,6 +47,10 @@ export class TicketDialog {
   protected readonly savingEdit = signal(false);
 
   protected readonly ticket = computed(() => this.store.getTicket(this.data.ticketId));
+  protected readonly isArchived = computed(() => {
+    const t = this.ticket();
+    return t ? isTicketArchived(t) : false;
+  });
 
   protected readonly referencedWikis = computed(() => {
     const t = this.ticket();
@@ -64,6 +73,18 @@ export class TicketDialog {
 
   protected renderCommentHtml(body: string): string {
     return renderMarkdown(body, (slug) => this.store.getWiki(slug)?.title).html;
+  }
+
+  protected async copyPermalink(): Promise<void> {
+    const t = this.ticket();
+    if (!t) return;
+    const url = `${window.location.origin}/tickets/${encodeURIComponent(t.id)}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      this.snackBar.open(`Copied link to ${t.id}`, undefined, { duration: 2200 });
+    } catch {
+      this.snackBar.open('Clipboard unavailable', undefined, { duration: 2200 });
+    }
   }
 
   protected startEdit(): void {

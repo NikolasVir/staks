@@ -193,7 +193,14 @@ export class WorkspaceStore {
     this._tickets.update((list) => {
       const idx = list.findIndex((t) => t.id === id);
       if (idx === -1) return list;
-      const moved: Ticket = { ...list[idx], status, position: position ?? 0 };
+      const prev = list[idx];
+      const completedAt =
+        status === 'done'
+          ? prev.status === 'done' && prev.completedAt
+            ? prev.completedAt
+            : new Date().toISOString()
+          : null;
+      const moved: Ticket = { ...prev, status, position: position ?? 0, completedAt };
       const remaining = list.filter((t) => t.id !== id);
       if (position === undefined) return [moved, ...remaining];
       const colItems = remaining.filter((t) => t.status === status);

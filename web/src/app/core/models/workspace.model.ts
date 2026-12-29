@@ -39,7 +39,17 @@ export interface Ticket {
   description: string;
   author: string;
   updatedAt: string;
+  completedAt: string | null;
   comments: TicketComment[];
+}
+
+export const DONE_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
+
+export function isTicketArchived(ticket: Ticket, nowMs = Date.now()): boolean {
+  if (ticket.status !== 'done') return false;
+  const ts = ticket.completedAt ?? ticket.updatedAt;
+  const ms = Date.parse(ts);
+  return !Number.isNaN(ms) && nowMs - ms > DONE_RETENTION_MS;
 }
 
 export interface SearchHit {

@@ -9,6 +9,15 @@
         <button
           mat-icon-button
           type="button"
+          matTooltip="Copy permalink"
+          aria-label="Copy permalink"
+          (click)="copyPermalink()"
+        >
+          <span class="material-symbols-rounded">link</span>
+        </button>
+        <button
+          mat-icon-button
+          type="button"
           matTooltip="Edit ticket"
           aria-label="Edit ticket"
           (click)="startEdit()"
@@ -48,6 +57,9 @@
           </mat-button-toggle>
         }
       </mat-button-toggle-group>
+      @if (isArchived()) {
+        <span class="archived-pill mono">Archived · 7d+</span>
+      }
     </div>
 
     @if (isEditing()) {

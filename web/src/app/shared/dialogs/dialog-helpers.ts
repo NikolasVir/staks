@@ -5,21 +5,12 @@ import { ConfirmDialog, ConfirmDialogData } from './confirm-dialog/confirm-dialo
 import { CreateDialog, CreateDialogData } from './create-dialog/create-dialog';
 import { SearchDialog } from './search-dialog/search-dialog';
 import { SettingsDialog } from './settings-dialog/settings-dialog';
-import { TicketDialog } from './ticket-dialog/ticket-dialog';
 import { SearchHit } from '../../core/models/workspace.model';
 
-export function openTicketDialog(dialog: MatDialog, router: Router, ticketId: string): void {
-  const ref = dialog.open(TicketDialog, {
-    panelClass: 'staks-dialog-panel',
-    width: '680px',
-    maxWidth: '94vw',
-    data: { ticketId },
-  });
-  ref.afterClosed().subscribe((result) => {
-    if (result?.navigateWikiId) {
-      router.navigate(['/wiki', result.navigateWikiId]);
-    }
-  });
+export function openTicketDialog(_dialog: MatDialog, router: Router, ticketId: string): void {
+  const current = router.url;
+  const returnTo = current.startsWith('/tickets/') ? '/board' : current || '/board';
+  void router.navigate(['/tickets', ticketId], { state: { returnTo } });
 }
 
 export function openCreateDialog(
@@ -53,9 +44,9 @@ export function openSearchDialog(dialog: MatDialog, router: Router): void {
   ref.afterClosed().subscribe((hit) => {
     if (!hit) return;
     if (hit.kind === 'wiki') {
-      router.navigate(['/wiki', hit.id]);
+      void router.navigate(['/wiki', hit.id]);
     } else {
-      router.navigate(['/board']).then(() => openTicketDialog(dialog, router, hit.id));
+      openTicketDialog(dialog, router, hit.id);
     }
   });
 }
