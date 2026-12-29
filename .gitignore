@@ -1,0 +1,33 @@
+# Data & local state
+/data/
+/local-dev/
+*.db
+*.db-wal
+*.db-shm
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Go
+/server/staks
+/server/staks.exe
+/server/dist/
+*.test
+*.out
+
+# Angular / Node
+/web/node_modules/
+/web/dist/
+/web/.angular/
+npm-debug.log*
+pnpm-debug.log*
+
+# OS & Editors
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+!.vscode/launch.json
+!.vscode/tasks.json
