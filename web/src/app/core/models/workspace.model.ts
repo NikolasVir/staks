@@ -1,0 +1,88 @@
+export type TicketStatus = 'backlog' | 'in_progress' | 'blocked' | 'done';
+
+export interface WikiHeading {
+  depth: 2 | 3;
+  text: string;
+  id: string;
+}
+
+export interface WikiPage {
+  id: string;
+  categoryPath: string[];
+  title: string;
+  content: string;
+  updatedAt: string;
+  updatedBy: string;
+}
+
+export interface WikiTreeFolder {
+  key: string;
+  name: string;
+  path: string[];
+  depth: number;
+  folders: WikiTreeFolder[];
+  pages: WikiPage[];
+}
+
+export interface TicketComment {
+  id: number;
+  author: string;
+  body: string;
+  createdAt: string;
+}
+
+export interface Ticket {
+  id: string;
+  title: string;
+  status: TicketStatus;
+  position: number;
+  description: string;
+  author: string;
+  updatedAt: string;
+  comments: TicketComment[];
+}
+
+export interface SearchHit {
+  kind: 'wiki' | 'ticket';
+  id: string;
+  title: string;
+  meta: string;
+}
+
+export interface AuthStatus {
+  setupRequired: boolean;
+  authenticated: boolean;
+  user?: string;
+}
+
+export interface APIKey {
+  id: number;
+  name: string;
+  prefix: string;
+  createdAt: string;
+  lastUsedAt: string | null;
+}
+
+export interface APIKeyCreated extends APIKey {
+  key: string;
+}
+
+export interface StatusMeta {
+  key: TicketStatus;
+  label: string;
+  colorVar: string;
+}
+
+export const STATUS_LIST: readonly StatusMeta[] = [
+  { key: 'backlog', label: 'Backlog', colorVar: 'var(--st-backlog)' },
+  { key: 'in_progress', label: 'In Progress', colorVar: 'var(--st-progress)' },
+  { key: 'blocked', label: 'Blocked', colorVar: 'var(--st-blocked)' },
+  { key: 'done', label: 'Done', colorVar: 'var(--st-done)' },
+];
+
+export const STATUS_MAP: Record<TicketStatus, StatusMeta> = {
+  backlog: STATUS_LIST[0],
+  in_progress: STATUS_LIST[1],
+  blocked: STATUS_LIST[2],
+  done: STATUS_LIST[3],
+};

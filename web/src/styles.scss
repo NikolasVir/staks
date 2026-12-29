@@ -1,0 +1,435 @@
+@use '@angular/material' as mat;
+
+// Dark-mode-only Material Design 3 theme:
+// Neutral Google Charcoal surfaces (#1E1F20–#373A3E) + Sage/Emerald accent
+html {
+  height: 100%;
+  color-scheme: dark;
+
+  @include mat.theme(
+    (
+      color: (
+        primary: mat.$green-palette,
+      ),
+      typography: Roboto,
+      density: 0,
+    )
+  );
+
+  @include mat.theme-overrides(
+    (
+      surface-container-lowest: #161718,
+      surface: #1e1f20,
+      surface-container-low: #232426,
+      surface-container: #282a2c,
+      surface-container-high: #2e3033,
+      surface-container-highest: #373a3e,
+      on-surface: #f1f3f4,
+      on-surface-variant: #c4c7c5,
+      outline: #8e918f,
+      outline-variant: #3c4043,
+      primary: #81c995,
+      on-primary: #0b381b,
+      primary-container: #1f4a2e,
+      on-primary-container: #c4eed0,
+      secondary: #b7ccb9,
+      secondary-container: #2f3d34,
+      on-secondary-container: #d4edda,
+      error: #f2b8b5,
+      on-error: #601410,
+    )
+  );
+
+  @include mat.button-toggle-overrides(
+    (
+      shape: 999px,
+      height: 36px,
+      background-color: var(--mat-sys-surface-container),
+      selected-state-background-color: var(--mat-sys-secondary-container),
+      selected-state-text-color: var(--mat-sys-on-secondary-container),
+      text-color: var(--mat-sys-on-surface-variant),
+      divider-color: var(--mat-sys-outline-variant),
+    )
+  );
+}
+
+:root {
+  --font-mono: 'JetBrains Mono', ui-monospace, 'Cascadia Code', Consolas, monospace;
+
+  // Harmonized dark semantic status colors
+  --st-backlog: #bdc1c6;
+  --st-progress: #81c995;
+  --st-blocked: #fdd663;
+  --st-done: #8ab4f8;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  color-scheme: dark;
+  margin: 0;
+  height: 100%;
+  background-color: var(--mat-sys-surface);
+  color: var(--mat-sys-on-surface);
+  font-family: Roboto, 'Segoe UI', system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+.material-symbols-rounded {
+  font-variation-settings:
+    'FILL' 0,
+    'wght' 400,
+    'GRAD' 0,
+    'opsz' 24;
+  user-select: none;
+
+  &.filled {
+    font-variation-settings:
+      'FILL' 1,
+      'wght' 400,
+      'GRAD' 0,
+      'opsz' 24;
+  }
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+mat-button-toggle-group {
+  width: fit-content;
+  max-width: 100%;
+}
+
+// =========================================================================
+// WIKI MARKDOWN PROSE
+// =========================================================================
+.wiki-prose {
+  color: var(--mat-sys-on-surface);
+  font-size: 15.5px;
+  line-height: 1.62;
+
+  > *:first-child {
+    margin-top: 0;
+  }
+
+  p {
+    margin: 0 0 15px;
+  }
+
+  h2 {
+    margin: 28px 0 12px;
+    font-size: 20px;
+    font-weight: 500;
+    line-height: 1.3;
+    letter-spacing: -0.01em;
+    color: var(--mat-sys-on-surface);
+    scroll-margin-top: 24px;
+  }
+
+  h3 {
+    margin: 20px 0 8px;
+    font-size: 16.5px;
+    font-weight: 500;
+    line-height: 1.35;
+    color: var(--mat-sys-primary);
+    scroll-margin-top: 24px;
+  }
+
+  ul,
+  ol {
+    margin: 0 0 15px;
+    padding-inline-start: 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  a {
+    color: var(--mat-sys-primary);
+    text-decoration: none;
+
+    &:hover {
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+  }
+
+  code {
+    font-family: var(--font-mono);
+    font-size: 0.85em;
+    background: var(--mat-sys-surface-container-high);
+    color: var(--mat-sys-on-secondary-container);
+    padding: 2px 6px;
+    border-radius: 6px;
+  }
+
+  blockquote {
+    margin: 16px 0;
+    padding: 12px 16px;
+    border-radius: 12px;
+    background: var(--mat-sys-surface-container);
+    border-inline-start: 4px solid var(--mat-sys-primary);
+    color: var(--mat-sys-on-surface-variant);
+    font-size: 14.5px;
+
+    p:last-child {
+      margin-bottom: 0;
+    }
+  }
+
+  .code-block {
+    position: relative;
+    margin: 16px 0;
+    border-radius: 12px;
+    background: var(--mat-sys-surface-container-lowest);
+    overflow: hidden;
+
+    pre {
+      margin: 0;
+      padding: 14px 18px;
+      padding-inline-end: 80px;
+      overflow-x: auto;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      line-height: 1.58;
+      color: var(--mat-sys-on-surface);
+
+      code {
+        background: transparent;
+        padding: 0;
+        color: inherit;
+        font-size: inherit;
+      }
+    }
+
+    .copy-btn {
+      position: absolute;
+      top: 10px;
+      inset-inline-end: 10px;
+      height: 30px;
+      padding: 0 12px;
+      border: 0;
+      border-radius: 999px;
+      background: var(--mat-sys-surface-container-high);
+      color: var(--mat-sys-on-surface-variant);
+      font-family: Roboto, sans-serif;
+      font-size: 12.5px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      cursor: pointer;
+      user-select: none;
+      transition:
+        background-color 180ms cubic-bezier(0.2, 0, 0, 1),
+        color 180ms cubic-bezier(0.2, 0, 0, 1),
+        transform 150ms cubic-bezier(0.2, 0, 0, 1);
+
+      &:hover {
+        background: var(--mat-sys-surface-container-highest);
+        color: var(--mat-sys-on-surface);
+      }
+
+      &:active {
+        transform: scale(0.95);
+      }
+
+      &.is-copied {
+        background: var(--mat-sys-primary-container);
+        color: var(--mat-sys-on-primary-container);
+      }
+    }
+  }
+
+  .table-scroll {
+    margin: 20px 0;
+    overflow-x: auto;
+    border-radius: 12px;
+    background: var(--mat-sys-surface-container-low);
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+    line-height: 1.48;
+
+    th,
+    td {
+      padding: 11px 14px;
+      text-align: left;
+      vertical-align: top;
+      border-bottom: 1px solid var(--mat-sys-outline-variant);
+    }
+
+    thead th {
+      background: var(--mat-sys-surface-container);
+      color: var(--mat-sys-on-surface-variant);
+      font-size: 12px;
+      font-weight: 500;
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+    }
+
+    tbody tr:last-child th,
+    tbody tr:last-child td {
+      border-bottom: 0;
+    }
+
+    tbody td:first-child {
+      font-weight: 500;
+      white-space: nowrap;
+    }
+  }
+}
+
+// Sticky Write / Preview tab header
+.editor-tabs > .mat-mdc-tab-header {
+  position: sticky;
+  top: 0;
+  z-index: 15;
+  background: var(--mat-sys-surface);
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+}
+
+// =========================================================================
+// SHARED FORM CONTROLS & MATERIAL OVERLAYS
+// =========================================================================
+.m3-modern-input,
+.m3-modern-textarea {
+  width: 100%;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: var(--mat-sys-surface-container);
+  color: var(--mat-sys-on-surface);
+  font-family: inherit;
+  font-size: 14.5px;
+  line-height: 1.5;
+  padding: 11px 14px;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease;
+
+  &::placeholder {
+    color: var(--mat-sys-outline);
+  }
+
+  &:hover {
+    background: var(--mat-sys-surface-container-highest);
+  }
+
+  &:focus {
+    outline: none;
+    background: var(--mat-sys-surface-container-lowest);
+    border-color: var(--mat-sys-primary);
+  }
+
+  &.is-invalid {
+    border-color: var(--mat-sys-error);
+  }
+}
+
+.m3-modern-textarea {
+  resize: vertical;
+  font-family: var(--font-mono);
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+
+.m3-field-group {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.m3-field-label {
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.m3-field-error {
+  font-size: 12px;
+  color: var(--mat-sys-error);
+}
+
+.mat-mdc-autocomplete-panel.staks-autocomplete-panel {
+  border-radius: 14px !important;
+  background-color: var(--mat-sys-surface-container-highest) !important;
+  padding: 6px !important;
+  margin-top: 6px;
+
+  .mat-mdc-option {
+    min-height: 38px;
+    border-radius: 10px;
+    font-size: 14px;
+  }
+}
+
+.cat-option {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+}
+
+.cat-option-path {
+  font-size: 11.5px;
+  color: var(--mat-sys-outline);
+}
+
+.cat-option-create {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--mat-sys-primary);
+  font-weight: 500;
+
+  .material-symbols-rounded {
+    font-size: 18px;
+  }
+}
+
+.staks-dialog-panel .mat-mdc-dialog-surface {
+  background-color: var(--mat-sys-surface-container-high);
+  border-radius: 24px;
+}
+
+.staks-search-panel .mat-mdc-dialog-surface {
+  background-color: var(--mat-sys-surface-container-high);
+  border-radius: 24px;
+  padding: 0;
+  overflow: hidden;
+}
+
+// Angular CDK Drag & Drop Material transitions
+.cdk-drag-preview {
+  box-sizing: border-box;
+  border-radius: 14px;
+  box-shadow:
+    0 10px 28px rgba(0, 0, 0, 0.55),
+    0 4px 10px rgba(0, 0, 0, 0.4);
+  opacity: 0.96;
+}
+
+.cdk-drag-placeholder {
+  opacity: 0.25;
+}
+
+.cdk-drag-animating {
+  transition: transform 250ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.ticket-drop-list.cdk-drop-list-dragging .ticket-card:not(.cdk-drag-placeholder) {
+  transition: transform 220ms cubic-bezier(0.2, 0, 0, 1);
+}
