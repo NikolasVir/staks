@@ -1,55 +1,152 @@
-# STAKS — Simple Ticketing and Knowledge System
+# STAKS
 
-Self-hosted, single-container Kanban board and Markdown wiki built for both humans and AI agents.
+[![CI](https://github.com/NikolasVir/staks/actions/workflows/ci.yml/badge.svg)](https://github.com/NikolasVir/staks/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-## Architecture
+STAKS (**Simple Ticketing and Knowledge System**) is a self-hosted Kanban board
+and Markdown wiki designed for both humans and AI agents. Built with **Go**,
+**Angular 21**, and **SQLite**.
 
-* **Frontend (`web/`):** Angular 21 + Angular Material 3 (dark-only neutral charcoal + sage theme, `marked` Markdown rendering, CDK drag-and-drop, automatic `[[slug]]` wiki links and backlinks).
-* **Backend (`server/`):** Go standard library (`net/http`, `crypto/pbkdf2`, `archive/zip`) + SQLite (`modernc.org/sqlite`, WAL mode + FTS5 full-text search). Serves `/api/*`, stateless Streamable HTTP `/mcp`, and the compiled Angular SPA from a single binary on port `8083`.
-* **Storage:** Single SQLite database file (`/data/staks.db`).
+---
 
-## Authentication & Agent Access
+## Highlights
 
-* **Browser UI:** Single-owner password login (first-run setup screen or `STAKS_PASSWORD` env var) with `HttpOnly` `SameSite=Lax` session cookies.
-* **AI Agents & Scripts:** Create scoped per-agent Bearer tokens (e.g., `claude`, `codex`, `ci-bot`) in **Settings**. Every REST and MCP write automatically records the token's actor name.
-* **MCP Endpoint:** Stateless Streamable HTTP JSON-RPC 2.0 at `POST /mcp` (same Bearer token) exposing 9 compact tools (`list_board`, `get_ticket`, `create_ticket`, `update_ticket`, `add_comment`, `list_wiki`, `get_wiki`, `upsert_wiki`, `search`).
+- **Simple Four-Column Kanban Board:** Track work across **Backlog**,
+  **In Progress**, **Blocked**, and **Done** with drag-and-drop ordering,
+  inline editing, Markdown descriptions, and activity comments.
+- **Permalinks & Automatic Ticket History:** Every ticket has a permanent URL
+  (`/tickets/STK-1`) you can share directly with people or AI agents. Completed
+  tickets stay on the board for 7 days before moving to **History** — nothing is
+  ever deleted automatically.
+- **Hierarchical Markdown Wiki:**
+  - Organize runbooks and notes into nested categories and subcategories.
+  - Full-page Write/Preview editor with a live **On this page** outline and
+    one-click code copy buttons.
+  - Interlink tickets and pages with `[[wiki-slug]]` references and automatic
+    backlinks.
+- **Fast Full-Text Search:** Instant `Ctrl+K` command palette powered by SQLite
+  FTS5 across wiki pages, tickets, and activity comments.
+- **AI-First Access (MCP + REST):** Built-in stateless Streamable HTTP **MCP**
+  endpoint (`/mcp`) and matching REST API behind scoped per-agent Bearer keys,
+  so every agent's edits and comments are attributed automatically.
+- **Owner Auth & Portable Backups:** Single-owner password login with first-run
+  setup, API key management in **Settings**, and one-click Markdown `.zip`
+  export.
+- **Tiny Single-Container Footprint:** One ~28 MB Alpine image serving both the
+  Go backend and compiled Angular UI from a single binary and SQLite file.
 
-## REST API
+---
 
-| Method & Path | Purpose |
-| :--- | :--- |
-| `GET /api/health` | Public health check |
-| `GET /api/auth/status` | Auth & first-run setup state |
-| `POST /api/auth/setup` | One-time owner password setup |
-| `POST /api/auth/login` / `logout` | Session login & logout |
-| `GET / POST / DELETE /api/keys` | Manage per-agent Bearer API keys (owner only) |
-| `GET /api/tickets[?status=...&summary=1]` | List tickets (compact summary mode for agents) |
-| `POST /api/tickets` | Create a ticket (`title`, `status`, `description`) |
-| `GET / PATCH / DELETE /api/tickets/{id}` | Fetch, update, reorder, or delete a ticket |
-| `POST /api/tickets/{id}/comments` | Append a comment (`body`) |
-| `GET /api/wiki[?summary=1]` | List wiki pages (compact summary mode for agents) |
-| `POST /api/wiki` | Create a wiki page (`categoryPath`, `title`, `content`) |
-| `GET / PUT / DELETE /api/wiki/{slug}` | Fetch, update, or delete a wiki page |
-| `GET /api/search?q=...` | SQLite FTS5 full-text search across tickets & wiki |
-| `GET /api/export` | Download `.zip` Markdown export of all wiki pages & tickets |
-| `POST /mcp` | Stateless Streamable HTTP MCP endpoint |
+## Quickstart with Docker
+
+The easiest way to run STAKS is with Docker Compose or Podman Compose.
+
+### 1. `compose.yml`
+
+```yaml
+services:
+  staks:
+    image: ghcr.io/nikolasvir/staks:latest
+    container_name: staks
+    restart: unless-stopped
+    ports:
+      - "8083:8083"
+    volumes:
+      - staks_data:/data
+    environment:
+      STAKS_DEFAULT_USER: admin
+      # Optional: bootstrap the initial owner password on first start
+      # STAKS_PASSWORD: change-me-please
+
+volumes:
+  staks_data:
+```
+
+### 2. Start the Container
+
+```bash
+docker compose up -d
+```
+
+Open `http://localhost:8083` in your browser to complete the one-time owner
+password setup.
+
+---
+
+## Connecting AI Agents (MCP)
+
+Create a named API key for each agent in **Settings**, then point your MCP
+client at `/mcp` with a Bearer token:
+
+```json
+{
+  "mcpServers": {
+    "staks": {
+      "url": "http://localhost:8083/mcp",
+      "headers": {
+        "Authorization": "Bearer staks_your_token_here"
+      }
+    }
+  }
+}
+```
+
+---
 
 ## Local Development
 
-```bash
-# Terminal 1 — Go API + SQLite
-cd server
-go run . -addr 127.0.0.1:8083 -db ../local-dev/staks.db
+### Prerequisites
 
-# Terminal 2 — Angular dev server (proxies /api & /mcp -> 127.0.0.1:8083)
+- [Go 1.24+](https://go.dev/dl/)
+- [Node.js 22](https://nodejs.org/) with [pnpm 12+](https://pnpm.io/)
+
+### Run Locally
+
+**1. Start the Go Server**
+
+```bash
+cd server
+go run . -addr 127.0.0.1:8083 -db ../data/staks.db
+```
+
+**2. Start the Angular Client**
+
+```bash
 cd web
 pnpm install
 pnpm start
 ```
 
-## Container Deployment
+The client starts at `http://localhost:4200` with `/api` and `/mcp` proxied to
+`:8083`.
+
+---
+
+## Testing
 
 ```bash
-podman build -t staks:local -f Containerfile .
-podman compose up -d
+# Run backend tests (Go)
+cd server
+go test -v ./...
+
+# Build frontend production bundle (Angular)
+cd web
+pnpm exec ng build
 ```
+
+---
+
+## Architecture & Tech Stack
+
+- **Backend:** Go standard library (`net/http`, `crypto/pbkdf2`, `archive/zip`)
+  and pure-Go SQLite (`modernc.org/sqlite`) with WAL mode and FTS5 search.
+- **Frontend:** Angular 21 (standalone components, signals), Angular Material 3
+  (dark-only charcoal & sage theme), Angular CDK drag-and-drop, and `marked`.
+- **CI/CD:** GitHub Actions workflows for testing, Commitlint, container builds
+  (GHCR), and automated releases (Release Please).
+
+---
+
+## License
+
+This project is licensed under the [MIT License](LICENSE).
