@@ -9,9 +9,13 @@ RUN pnpm exec ng build
 
 # Stage 2: Build static Go binary
 FROM golang:1.24-alpine AS server-builder
+ARG APP_VERSION=dev
+ARG APP_COMMIT=none
 WORKDIR /src/server
 COPY server/ ./
-RUN go mod tidy && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/staks .
+RUN go mod tidy && CGO_ENABLED=0 go build -trimpath \
+    -ldflags="-s -w -X main.appVersion=${APP_VERSION} -X main.appCommit=${APP_COMMIT}" \
+    -o /out/staks .
 
 # Stage 3: Minimal runtime image
 FROM alpine:3.21

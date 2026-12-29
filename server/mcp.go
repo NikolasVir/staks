@@ -172,7 +172,7 @@ func (s *Server) handleMCP(w http.ResponseWriter, r *http.Request) {
 			Result: map[string]any{
 				"protocolVersion": mcpProtocolVersion,
 				"capabilities":    map[string]any{"tools": map[string]any{}},
-				"serverInfo":      map[string]any{"name": "staks", "version": "0.2.0"},
+				"serverInfo":      map[string]any{"name": "staks", "version": appVersion},
 			},
 		})
 	case "ping":

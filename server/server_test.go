@@ -81,6 +81,11 @@ func doReq(t *testing.T, h http.Handler, method, target string, body any, cookie
 func TestAuthAndAPIKeys(t *testing.T) {
 	h, cookie := newTestServer(t)
 
+	// Health endpoint is public and exposes version metadata
+	if rec := doReq(t, h, "GET", "/api/health", nil, nil, ""); rec.Code != http.StatusOK || !bytes.Contains(rec.Body.Bytes(), []byte(`"version"`)) {
+		t.Fatalf("GET /api/health failed: status=%d body=%s", rec.Code, rec.Body.String())
+	}
+
 	// Unauthenticated API & MCP calls fail with 401
 	if rec := doReq(t, h, "GET", "/api/tickets", nil, nil, ""); rec.Code != http.StatusUnauthorized {
 		t.Fatalf("expected 401 for unauthenticated /api/tickets, got %d", rec.Code)

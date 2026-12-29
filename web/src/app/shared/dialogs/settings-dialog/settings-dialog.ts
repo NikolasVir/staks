@@ -1,3 +1,4 @@
+import { HttpClient } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -19,6 +20,7 @@ import { ConfirmDialog, ConfirmDialogData } from '../confirm-dialog/confirm-dial
 })
 export class SettingsDialog implements OnInit {
   protected readonly auth = inject(AuthService);
+  private readonly http = inject(HttpClient);
   private readonly fb = inject(FormBuilder);
   private readonly dialog = inject(MatDialog);
   private readonly dialogRef = inject(MatDialogRef<SettingsDialog>);
@@ -29,6 +31,7 @@ export class SettingsDialog implements OnInit {
   protected readonly loading = signal(true);
   protected readonly creating = signal(false);
   protected readonly newlyCreatedKey = signal<{ name: string; key: string } | null>(null);
+  protected readonly versionLabel = signal<string | null>(null);
   protected readonly mcpUrl = `${window.location.origin}/mcp`;
 
   protected readonly keyForm = this.fb.nonNullable.group({
@@ -37,6 +40,22 @@ export class SettingsDialog implements OnInit {
 
   ngOnInit(): void {
     void this.loadKeys();
+    void this.loadVersion();
+  }
+
+  private async loadVersion(): Promise<void> {
+    try {
+      const h = await firstValueFrom(
+        this.http.get<{ version?: string; commit?: string }>('/api/health')
+      );
+      if (h.version) {
+        const ver = h.version === 'dev' ? 'dev' : `v${h.version.replace(/^v/, '')}`;
+        const commit = h.commit && h.commit !== 'none' ? ` · ${h.commit}` : '';
+        this.versionLabel.set(`${ver}${commit}`);
+      }
+    } catch {
+      // ignore non-critical version readout failure
+    }
   }
 
   private async loadKeys(): Promise<void> {

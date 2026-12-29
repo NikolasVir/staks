@@ -12,6 +12,11 @@ import (
 	"time"
 )
 
+var (
+	appVersion = "dev"
+	appCommit  = "none"
+)
+
 func main() {
 	addr := flag.String("addr", envOr("STAKS_ADDR", ":8083"), "HTTP listen address")
 	dbPath := flag.String("db", envOr("STAKS_DB", "./data/staks.db"), "SQLite database path")
@@ -50,7 +55,7 @@ func main() {
 	defer stop()
 
 	go func() {
-		logger.Info("staks listening", "addr", *addr, "db", *dbPath, "webDir", *webDir)
+		logger.Info("staks listening", "addr", *addr, "db", *dbPath, "webDir", *webDir, "version", appVersion, "commit", appCommit)
 		if err := httpServer.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			logger.Error("server error", "err", err)
 			stop()

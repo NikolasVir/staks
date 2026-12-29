@@ -96,4 +96,8 @@
       Sign out ({{ auth.user() }})
     </button>
   </section>
+
+  @if (versionLabel(); as ver) {
+    <div class="version-foot mono">STAKS {{ ver }}</div>
+  }
 </mat-dialog-content>
