@@ -1,0 +1,43 @@
+<div class="search-head">
+  <span class="material-symbols-rounded search-icon" aria-hidden="true">search</span>
+  <input
+    type="search"
+    class="search-input"
+    placeholder="Search wiki pages, ticket IDs, commands…"
+    [ngModel]="query()"
+    (ngModelChange)="onQueryChange($event)"
+    (keydown)="onKeydown($event)"
+    cdkFocusInitial
+    aria-label="Search wiki and tickets"
+  />
+  <button mat-button mat-dialog-close type="button">Esc</button>
+</div>
+
+<div class="results-list" role="listbox" aria-label="Search results">
+  @for (hit of results(); track hit.kind + hit.id; let idx = $index) {
+    <button
+      type="button"
+      class="result-row"
+      [class.is-selected]="selectedIndex() === idx"
+      role="option"
+      [attr.aria-selected]="selectedIndex() === idx"
+      matRipple
+      (mouseenter)="selectedIndex.set(idx)"
+      (click)="select(hit)"
+    >
+      <span class="material-symbols-rounded row-icon" aria-hidden="true">
+        {{ hit.kind === 'wiki' ? 'description' : 'view_kanban' }}
+      </span>
+      <span class="row-title">{{ hit.title }}</span>
+      <span class="row-meta mono">{{ hit.meta }}</span>
+    </button>
+  } @empty {
+    <div class="empty-state">
+      @if (query().trim()) {
+        No matches for "{{ query() }}".
+      } @else {
+        No wiki pages or tickets yet.
+      }
+    </div>
+  }
+</div>

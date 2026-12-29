@@ -1,0 +1,99 @@
+<div class="dialog-top">
+  <h2 mat-dialog-title class="dialog-heading">Settings</h2>
+  <button mat-icon-button mat-dialog-close type="button" aria-label="Close dialog">
+    <span class="material-symbols-rounded">close</span>
+  </button>
+</div>
+
+<mat-dialog-content class="settings-body">
+  <section class="settings-section">
+    <div class="section-head">
+      <h3>Agent API Keys</h3>
+      <p>Tokens authenticate REST (<code>/api/*</code>) and MCP (<code>/mcp</code>) and stamp their actor name on every write.</p>
+    </div>
+
+    <form class="create-key-row" [formGroup]="keyForm" (ngSubmit)="generateKey()">
+      <input
+        type="text"
+        class="m3-modern-input"
+        formControlName="name"
+        placeholder="Agent name (e.g. claude, codex, ci-bot)"
+        autocomplete="off"
+      />
+      <button mat-flat-button type="submit" [disabled]="keyForm.invalid || creating()">
+        Generate
+      </button>
+    </form>
+
+    @if (newlyCreatedKey(); as created) {
+      <div class="secret-callout" role="status">
+        <div class="secret-head">
+          <strong>Copy key for {{ created.name }}</strong>
+          <span>Shown once only</span>
+        </div>
+        <div class="secret-row">
+          <code class="mono">{{ created.key }}</code>
+          <button
+            matButton="tonal"
+            type="button"
+            (click)="copyText(created.key, 'API key')"
+          >
+            Copy
+          </button>
+        </div>
+      </div>
+    }
+
+    <div class="key-list">
+      @for (k of keys(); track k.id) {
+        <div class="key-row">
+          <div class="key-meta">
+            <span class="key-name">{{ k.name }}</span>
+            <span class="key-sub mono">
+              {{ k.prefix }}… ·
+              @if (k.lastUsedAt) {
+                used {{ relTime(k.lastUsedAt) }}
+              } @else {
+                never used
+              }
+            </span>
+          </div>
+          <button
+            mat-icon-button
+            type="button"
+            aria-label="Revoke key"
+            (click)="revokeKey(k)"
+          >
+            <span class="material-symbols-rounded">delete</span>
+          </button>
+        </div>
+      } @empty {
+        @if (!loading()) {
+          <div class="empty-keys">No API keys created yet.</div>
+        }
+      }
+    </div>
+
+    <div class="mcp-bar">
+      <span class="m3-field-label">MCP Streamable HTTP Endpoint</span>
+      <div class="mcp-row">
+        <code class="mono">{{ mcpUrl }}</code>
+        <button mat-button type="button" (click)="copyText(mcpUrl, 'MCP URL')">Copy</button>
+      </div>
+    </div>
+  </section>
+
+  <mat-divider />
+
+  <section class="footer-actions">
+    <button matButton="tonal" type="button" (click)="exportZip()">
+      <span class="material-symbols-rounded btn-icon">download</span>
+      Export Markdown (.zip)
+    </button>
+
+    <button mat-button type="button" (click)="signOut()">
+      <span class="material-symbols-rounded btn-icon">logout</span>
+      Sign out ({{ auth.user() }})
+    </button>
+  </section>
+</mat-dialog-content>

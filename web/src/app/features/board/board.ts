@@ -1,0 +1,73 @@
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { Router } from '@angular/router';
+import { CdkDragDrop, DragDropModule } from '@angular/cdk/drag-drop';
+import { MatButtonModule } from '@angular/material/button';
+import { MatRippleModule } from '@angular/material/core';
+import { MatDialog } from '@angular/material/dialog';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { WorkspaceStore } from '../../core/data/workspace-store';
+import { formatRelativeTime } from '../../core/data/markdown';
+import { STATUS_LIST, STATUS_MAP, Ticket, TicketStatus } from '../../core/models/workspace.model';
+import { openCreateDialog, openTicketDialog } from '../../shared/dialogs/dialog-helpers';
+
+@Component({
+  selector: 'app-board',
+  imports: [DragDropModule, MatButtonModule, MatRippleModule],
+  templateUrl: './board.html',
+  styleUrl: './board.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class Board {
+  protected readonly store = inject(WorkspaceStore);
+  private readonly dialog = inject(MatDialog);
+  private readonly router = inject(Router);
+  private readonly snackBar = inject(MatSnackBar);
+
+  protected readonly statuses = STATUS_LIST;
+  protected readonly relTime = formatRelativeTime;
+
+  protected readonly columns = computed(() => {
+    const tickets = this.store.tickets();
+    return this.statuses.map((meta) => ({
+      meta,
+      tickets: tickets.filter((t) => t.status === meta.key),
+    }));
+  });
+
+  protected excerpt(md: string): string {
+    return md
+      .replace(
+        /\[\[([a-z0-9-]+)\]\]/gi,
+        (_, slug: string) => this.store.getWiki(slug.toLowerCase())?.title ?? slug
+      )
+      .replace(/[*`#>-]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  protected async onDrop(event: CdkDragDrop<Ticket[]>, targetStatus: TicketStatus): Promise<void> {
+    const ticket = event.item.data as Ticket;
+    if (!ticket) return;
+    if (event.previousContainer === event.container && event.previousIndex === event.currentIndex) {
+      return;
+    }
+    try {
+      await this.store.moveTicket(ticket.id, targetStatus, event.currentIndex);
+      if (event.previousContainer !== event.container) {
+        this.snackBar.open(`${ticket.id} moved to ${STATUS_MAP[targetStatus].label}`, undefined, {
+          duration: 2200,
+        });
+      }
+    } catch {
+      this.snackBar.open('Failed to save ticket move', undefined, { duration: 2500 });
+    }
+  }
+
+  protected openTicket(ticketId: string): void {
+    openTicketDialog(this.dialog, this.router, ticketId);
+  }
+
+  protected openNewTicket(): void {
+    openCreateDialog(this.dialog, this.router, { defaultKind: 'ticket' });
+  }
+}

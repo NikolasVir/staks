@@ -1,0 +1,133 @@
+@if (!auth.ready()) {
+  <div class="boot-screen"></div>
+} @else if (!auth.authenticated()) {
+  <app-login />
+} @else {
+  <div class="app-shell">
+    <header class="mobile-bar">
+      <button
+        mat-icon-button
+        type="button"
+        aria-label="Toggle navigation"
+        (click)="mobileMenuOpen.set(!mobileMenuOpen())"
+      >
+        <span class="material-symbols-rounded">menu</span>
+      </button>
+      <span class="mobile-brand">STAKS</span>
+      <button mat-icon-button type="button" aria-label="Search" (click)="openSearch()">
+        <span class="material-symbols-rounded">search</span>
+      </button>
+    </header>
+
+    @if (mobileMenuOpen()) {
+      <div class="mobile-scrim" (click)="closeMobileMenu()" aria-hidden="true"></div>
+    }
+
+    <aside
+      class="sidebar"
+      [class.is-open]="mobileMenuOpen()"
+      aria-label="Workspace navigation"
+    >
+      <div class="sidebar-top">
+        <span class="brand">STAKS</span>
+      </div>
+
+      <button
+        type="button"
+        class="search-btn"
+        matRipple
+        (click)="openSearch()"
+        aria-label="Search wiki and tickets"
+      >
+        <span class="search-left">
+          <span class="material-symbols-rounded search-icon" aria-hidden="true">search</span>
+          <span>Search</span>
+        </span>
+        <span class="kbd mono">Ctrl K</span>
+      </button>
+
+      <div class="nav-row">
+        <a
+          class="primary-link"
+          routerLink="/board"
+          routerLinkActive="is-active"
+          #boardRla="routerLinkActive"
+          matRipple
+          (click)="closeMobileMenu()"
+        >
+          <span class="material-symbols-rounded row-icon" [class.filled]="boardRla.isActive">
+            view_kanban
+          </span>
+          <span>Board</span>
+        </a>
+        <button
+          mat-icon-button
+          type="button"
+          class="row-add-btn"
+          matTooltip="New ticket"
+          aria-label="New ticket"
+          (click)="openCreate('ticket', $event)"
+        >
+          <span class="material-symbols-rounded">add</span>
+        </button>
+      </div>
+
+      <mat-divider class="sidebar-divider" />
+
+      <div class="wiki-section">
+        <div class="section-row">
+          <span class="section-title">
+            <span class="material-symbols-rounded row-icon">menu_book</span>
+            Wiki
+          </span>
+          <button
+            mat-icon-button
+            type="button"
+            class="row-add-btn"
+            matTooltip="New wiki page"
+            aria-label="New wiki page"
+            (click)="openCreate('wiki', $event)"
+          >
+            <span class="material-symbols-rounded">add</span>
+          </button>
+        </div>
+
+        @if (store.wikiTree().length > 0) {
+          <app-wiki-tree
+            [folders]="store.wikiTree()"
+            (pageSelected)="closeMobileMenu()"
+            (createInCategory)="openCreate('wiki', undefined, $event)"
+          />
+        } @else if (store.loaded()) {
+          <div class="sidebar-empty">No wiki pages yet</div>
+        }
+      </div>
+
+      <div class="sidebar-foot">
+        <button
+          type="button"
+          class="settings-btn"
+          matRipple
+          (click)="openSettings()"
+          aria-label="Open settings"
+        >
+          <span class="material-symbols-rounded row-icon">settings</span>
+          <span>Settings</span>
+          @if (auth.user(); as u) {
+            <span class="user-tag mono">{{ u }}</span>
+          }
+        </button>
+      </div>
+    </aside>
+
+    <div class="route-host">
+      @if (store.error(); as err) {
+        <div class="api-banner" role="alert">
+          <span>{{ err }}</span>
+          <button mat-button type="button" (click)="store.refresh()">Retry</button>
+        </div>
+      }
+      <router-outlet />
+    </div>
+  </div>
+}

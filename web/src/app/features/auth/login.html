@@ -1,0 +1,70 @@
+<main class="auth-screen">
+  <section class="auth-card" aria-label="Authentication">
+    <div class="auth-brand">STAKS</div>
+    <h1 class="auth-title">
+      {{ auth.setupRequired() ? 'Set owner password' : 'Sign in' }}
+    </h1>
+    <p class="auth-sub">
+      @if (auth.setupRequired()) {
+        Create the owner credentials for this instance. You can mint per-agent API keys in Settings afterwards.
+      } @else {
+        Enter your owner password to access the board and wiki.
+      }
+    </p>
+
+    <form class="auth-form" [formGroup]="form" (ngSubmit)="submit()">
+      @if (auth.setupRequired()) {
+        <div class="m3-field-group">
+          <label class="m3-field-label" for="auth-user">Username</label>
+          <input
+            id="auth-user"
+            type="text"
+            class="m3-modern-input"
+            formControlName="username"
+            placeholder="admin"
+            autocomplete="username"
+          />
+        </div>
+      }
+
+      <div class="m3-field-group">
+        <label class="m3-field-label" for="auth-pass">Password</label>
+        <input
+          id="auth-pass"
+          type="password"
+          class="m3-modern-input"
+          [class.is-invalid]="submitted() && form.controls.password.invalid"
+          formControlName="password"
+          [attr.autocomplete]="auth.setupRequired() ? 'new-password' : 'current-password'"
+          placeholder="••••••••"
+          autofocus
+        />
+        @if (submitted() && form.controls.password.hasError('required')) {
+          <span class="m3-field-error">Password is required</span>
+        }
+      </div>
+
+      @if (auth.setupRequired()) {
+        <div class="m3-field-group">
+          <label class="m3-field-label" for="auth-confirm">Confirm password</label>
+          <input
+            id="auth-confirm"
+            type="password"
+            class="m3-modern-input"
+            formControlName="confirmPassword"
+            autocomplete="new-password"
+            placeholder="••••••••"
+          />
+        </div>
+      }
+
+      @if (errorMsg(); as msg) {
+        <div class="auth-error" role="alert">{{ msg }}</div>
+      }
+
+      <button mat-flat-button type="submit" class="auth-submit" [disabled]="busy()">
+        {{ auth.setupRequired() ? 'Create & sign in' : 'Sign in' }}
+      </button>
+    </form>
+  </section>
+</main>

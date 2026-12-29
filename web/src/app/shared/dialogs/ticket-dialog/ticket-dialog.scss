@@ -1,0 +1,157 @@
+.dialog-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 16px 0 24px;
+  gap: 12px;
+}
+
+.top-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.edit-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--mat-sys-surface-container);
+}
+
+.edit-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.dialog-heading {
+  margin: 0;
+  padding: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 19px;
+  line-height: 1.35;
+}
+
+.ticket-id {
+  font-size: 13.5px;
+  font-weight: 400;
+  color: var(--mat-sys-on-surface-variant);
+  flex: none;
+}
+
+.dialog-content {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 16px 24px 24px !important;
+}
+
+.meta-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.toggle-dot-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.btn-icon {
+  font-size: 18px;
+  margin-inline-end: 6px;
+  vertical-align: middle;
+}
+
+.desc-box {
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--mat-sys-surface-container);
+  font-size: 14.5px;
+  line-height: 1.6;
+}
+
+.ref-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ref-links {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.activity-block {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.comment-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.comment-card {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--mat-sys-surface-container);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.comment-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.comment-author {
+  color: var(--mat-sys-primary);
+  font-weight: 500;
+}
+
+.comment-body {
+  font-size: 14px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+}
+
+.empty-comments {
+  font-size: 13.5px;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.comment-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.comment-actions {
+  display: flex;
+  justify-content: flex-end;
+}

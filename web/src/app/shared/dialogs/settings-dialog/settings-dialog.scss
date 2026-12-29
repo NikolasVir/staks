@@ -1,0 +1,163 @@
+.dialog-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 16px 0 24px;
+}
+
+.dialog-heading {
+  margin: 0;
+  padding: 0;
+  font-size: 20px;
+  font-weight: 500;
+}
+
+.settings-body {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 16px 24px 24px !important;
+}
+
+.settings-section {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.section-head {
+  h3 {
+    margin: 0 0 4px;
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--mat-sys-on-surface);
+  }
+
+  p {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--mat-sys-on-surface-variant);
+  }
+
+  code {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--mat-sys-on-surface);
+  }
+}
+
+.create-key-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.secret-callout {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--mat-sys-secondary-container);
+  color: var(--mat-sys-on-secondary-container);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.secret-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12.5px;
+
+  span {
+    opacity: 0.8;
+  }
+}
+
+.secret-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+
+  code {
+    font-size: 12px;
+    word-break: break-all;
+  }
+}
+
+.key-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.key-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 8px 8px 14px;
+  border-radius: 12px;
+  background: var(--mat-sys-surface-container);
+}
+
+.key-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.key-name {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--mat-sys-on-surface);
+}
+
+.key-sub {
+  font-size: 12px;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.empty-keys {
+  font-size: 13.5px;
+  color: var(--mat-sys-outline);
+  padding: 4px 2px;
+}
+
+.mcp-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mcp-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 6px 6px 12px;
+  border-radius: 10px;
+  background: var(--mat-sys-surface-container-lowest);
+
+  code {
+    font-size: 12.5px;
+    color: var(--mat-sys-on-surface-variant);
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+.footer-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.btn-icon {
+  font-size: 18px;
+  margin-inline-end: 6px;
+  vertical-align: middle;
+}

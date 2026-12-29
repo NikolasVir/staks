@@ -1,0 +1,61 @@
+@for (folder of folders(); track folder.key) {
+  @let expanded = store.isFolderExpanded(folder.key);
+
+  <div class="tree-branch" [class.is-root]="folder.depth === 0">
+    <div class="folder-row" [class.is-root-row]="folder.depth === 0">
+      <button
+        type="button"
+        class="folder-toggle"
+        matRipple
+        [attr.aria-expanded]="expanded"
+        (click)="store.toggleFolder(folder.key)"
+      >
+        <span
+          class="material-symbols-rounded chevron"
+          [class.is-open]="expanded"
+          aria-hidden="true"
+        >
+          chevron_right
+        </span>
+        <span class="folder-name">{{ folder.name }}</span>
+      </button>
+
+      <button
+        type="button"
+        class="folder-add-btn"
+        matTooltip="New page in {{ folder.path.join(' / ') }}"
+        [attr.aria-label]="'New page in ' + folder.path.join(' / ')"
+        (click)="onAddClick(folder.path, $event)"
+      >
+        <span class="material-symbols-rounded">add</span>
+      </button>
+    </div>
+
+    <div class="branch-collapse" [class.is-open]="expanded">
+      <div class="branch-inner">
+        <div class="branch-children">
+          @if (folder.folders.length > 0) {
+            <app-wiki-tree
+              [folders]="folder.folders"
+              (pageSelected)="pageSelected.emit()"
+              (createInCategory)="createInCategory.emit($event)"
+            />
+          }
+
+          @for (page of folder.pages; track page.id) {
+            <a
+              class="page-link"
+              [routerLink]="['/wiki', page.id]"
+              routerLinkActive="is-active"
+              [title]="page.title"
+              matRipple
+              (click)="pageSelected.emit()"
+            >
+              <span class="page-label">{{ page.title }}</span>
+            </a>
+          }
+        </div>
+      </div>
+    </div>
+  </div>
+}

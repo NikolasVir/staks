@@ -1,0 +1,221 @@
+<div class="wiki-layout">
+  <main class="wiki-content">
+    @if (activePage(); as page) {
+      <div class="doc-container">
+        <header class="doc-header">
+          <div class="doc-header-top">
+            @if (!isEditing()) {
+              <span class="doc-breadcrumb">{{ page.categoryPath.join(' / ') }}</span>
+            } @else {
+              <div class="edit-cat-wrap">
+                <span class="material-symbols-rounded edit-cat-icon" aria-hidden="true">folder</span>
+                <input
+                  type="text"
+                  class="m3-modern-input edit-cat-input"
+                  [ngModel]="draftCategory()"
+                  (ngModelChange)="draftCategory.set($event)"
+                  [matAutocomplete]="editCatAuto"
+                  placeholder="Category / Subcategory"
+                  aria-label="Wiki category path"
+                  autocomplete="off"
+                />
+                <mat-autocomplete #editCatAuto="matAutocomplete" class="staks-autocomplete-panel">
+                  @for (opt of categoryOptions(); track opt.fullPath) {
+                    <mat-option [value]="opt.fullPath">
+                      <span class="cat-option" [style.padding-inline-start.px]="opt.depth * 14">
+                        <span class="cat-option-name">{{ opt.label }}</span>
+                        @if (opt.depth > 0) {
+                          <span class="cat-option-path mono">{{ opt.fullPath }}</span>
+                        }
+                      </span>
+                    </mat-option>
+                  }
+                  @if (newCategorySuggestion(); as createdPath) {
+                    <mat-option [value]="createdPath">
+                      <span class="cat-option-create">
+                        <span class="material-symbols-rounded">create_new_folder</span>
+                        Create "{{ createdPath }}"
+                      </span>
+                    </mat-option>
+                  }
+                </mat-autocomplete>
+              </div>
+            }
+
+            <div class="doc-actions">
+              @if (isEditing()) {
+                <button mat-button type="button" [disabled]="saving()" (click)="cancelEdit()">
+                  Cancel
+                </button>
+                <button mat-flat-button type="button" [disabled]="saving()" (click)="saveEdit()">
+                  Save
+                </button>
+              } @else {
+                <button
+                  matButton="tonal"
+                  type="button"
+                  matTooltip="Edit page (E)"
+                  (click)="enterEdit()"
+                >
+                  <span class="material-symbols-rounded btn-icon">edit</span>
+                  Edit
+                </button>
+                <button
+                  mat-icon-button
+                  type="button"
+                  [matMenuTriggerFor]="pageMenu"
+                  aria-label="More page actions"
+                >
+                  <span class="material-symbols-rounded">more_vert</span>
+                </button>
+                <mat-menu #pageMenu="matMenu">
+                  <button mat-menu-item type="button" (click)="copyMarkdown()">
+                    <span class="material-symbols-rounded menu-icon">content_copy</span>
+                    <span>Copy Markdown</span>
+                  </button>
+                  <button mat-menu-item type="button" (click)="openNewWiki()">
+                    <span class="material-symbols-rounded menu-icon">note_add</span>
+                    <span>New wiki page</span>
+                  </button>
+                  <mat-divider />
+                  <button mat-menu-item type="button" class="danger-item" (click)="deletePage()">
+                    <span class="material-symbols-rounded menu-icon danger-icon">delete</span>
+                    <span>Delete page</span>
+                  </button>
+                </mat-menu>
+              }
+            </div>
+          </div>
+
+          @if (!isEditing()) {
+            <h1 class="doc-title">{{ page.title }}</h1>
+          } @else {
+            <input
+              type="text"
+              class="m3-modern-input edit-title-input"
+              [ngModel]="draftTitle()"
+              (ngModelChange)="draftTitle.set($event)"
+              placeholder="Page title"
+              aria-label="Wiki page title"
+            />
+          }
+
+          <div class="doc-meta">
+            <span>
+              Updated {{ relTime(page.updatedAt) }} by
+              <strong class="mono">{{ page.updatedBy }}</strong>
+            </span>
+            <span class="sep" aria-hidden="true">·</span>
+            <span class="mono">[[{{ page.id }}]]</span>
+          </div>
+        </header>
+
+        @if (!isEditing()) {
+          <article
+            #proseEl
+            class="wiki-prose"
+            [innerHTML]="rendered().html"
+            (click)="onProseClick($event)"
+          ></article>
+        } @else {
+          <mat-tab-group class="editor-tabs" animationDuration="220ms" dynamicHeight>
+            <mat-tab label="Write">
+              <div class="editor-surface">
+                <textarea
+                  class="md-editor mono"
+                  [ngModel]="draftContent()"
+                  (ngModelChange)="draftContent.set($event)"
+                  spellcheck="false"
+                  aria-label="Markdown source"
+                  placeholder="Write Markdown…"
+                ></textarea>
+                <div class="editor-footer mono">Ctrl+S to save · Esc to cancel</div>
+              </div>
+            </mat-tab>
+            <mat-tab label="Preview">
+              <div class="preview-surface">
+                <article
+                  #previewProseEl
+                  class="wiki-prose"
+                  [innerHTML]="previewRendered().html"
+                  (click)="onProseClick($event)"
+                ></article>
+              </div>
+            </mat-tab>
+          </mat-tab-group>
+        }
+
+        @if (!isEditing() && linkedTickets().length > 0) {
+          <section class="linked-section" aria-label="Linked tickets">
+            <div class="section-heading">Linked tickets</div>
+            <div class="linked-list">
+              @for (ticket of linkedTickets(); track ticket.id) {
+                <button
+                  type="button"
+                  class="linked-row"
+                  matRipple
+                  (click)="openTicket(ticket.id)"
+                >
+                  <span class="linked-id mono">{{ ticket.id }}</span>
+                  <span class="linked-title">{{ ticket.title }}</span>
+                  <span class="linked-status">
+                    <span
+                      class="status-dot"
+                      [style.background-color]="statusMap[ticket.status].colorVar"
+                      aria-hidden="true"
+                    ></span>
+                    {{ statusMap[ticket.status].label }}
+                  </span>
+                </button>
+              }
+            </div>
+          </section>
+        }
+      </div>
+    } @else if (store.loaded()) {
+      <div class="wiki-empty">
+        <span class="material-symbols-rounded empty-icon" aria-hidden="true">menu_book</span>
+        <h2>No wiki pages yet</h2>
+        <p>Create your first runbook, server note, or decision doc.</p>
+        <button matButton="tonal" type="button" (click)="openNewWiki()">
+          <span class="material-symbols-rounded btn-icon">add</span>
+          New wiki page
+        </button>
+      </div>
+    }
+  </main>
+
+  <aside class="wiki-toc" aria-label="On this page">
+    <div class="toc-heading">On this page</div>
+    <div class="toc-track">
+      @if (tocIndicatorVisible()) {
+        <div
+          class="toc-indicator"
+          [style.transform]="'translateY(' + tocIndicatorTop() + 'px)'"
+          [style.height.px]="tocIndicatorHeight()"
+          aria-hidden="true"
+        ></div>
+      }
+      <ul class="toc-list">
+        @for (h of rendered().headings; track h.id) {
+          <li>
+            <button
+              #tocBtn
+              type="button"
+              class="toc-link"
+              matRipple
+              [attr.data-heading-id]="h.id"
+              [class.depth-3]="h.depth === 3"
+              [class.is-active]="activeHeadingId() === h.id"
+              (click)="jumpToHeading(h.id)"
+            >
+              {{ h.text }}
+            </button>
+          </li>
+        } @empty {
+          <li class="toc-empty">No sections</li>
+        }
+      </ul>
+    </div>
+  </aside>
+</div>

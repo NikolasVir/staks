@@ -1,0 +1,77 @@
+.dialog-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 16px 0 24px;
+}
+
+.dialog-heading {
+  margin: 0;
+  padding: 0;
+  font-size: 20px;
+  font-weight: 500;
+}
+
+.form-body {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding-top: 16px !important;
+}
+
+.combobox-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.combobox-icon,
+.combobox-chevron {
+  position: absolute;
+  font-size: 19px;
+  color: var(--mat-sys-on-surface-variant);
+  pointer-events: none;
+}
+
+.combobox-icon {
+  inset-inline-start: 12px;
+}
+
+.combobox-chevron {
+  inset-inline-end: 12px;
+}
+
+.has-leading-icon {
+  padding-inline-start: 40px;
+  padding-inline-end: 38px;
+}
+
+.toggle-dot-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.label-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.hint-text {
+  font-size: 11.5px;
+  color: var(--mat-sys-outline);
+}
+
+.dialog-foot {
+  padding: 10px 24px 18px;
+  gap: 8px;
+}

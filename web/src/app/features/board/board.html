@@ -1,0 +1,60 @@
+<section class="board-page" aria-label="Kanban board">
+  <div class="board-bar">
+    <h1 class="board-title">Board</h1>
+    <button matButton="tonal" type="button" (click)="openNewTicket()">
+      <span class="material-symbols-rounded btn-icon">add</span>
+      New ticket
+    </button>
+  </div>
+
+  <div class="board-grid" cdkDropListGroup>
+    @for (col of columns(); track col.meta.key) {
+      <section
+        class="board-col"
+        [style.--col-accent]="col.meta.colorVar"
+        [attr.aria-label]="col.meta.label + ' column'"
+      >
+        <header class="col-head">
+          <span class="col-title">
+            <span
+              class="status-dot"
+              [style.background-color]="col.meta.colorVar"
+              aria-hidden="true"
+            ></span>
+            {{ col.meta.label }}
+          </span>
+          <span class="col-count mono">{{ col.tickets.length }}</span>
+        </header>
+
+        <div
+          class="ticket-drop-list"
+          cdkDropList
+          [cdkDropListData]="col.tickets"
+          (cdkDropListDropped)="onDrop($event, col.meta.key)"
+        >
+          @for (ticket of col.tickets; track ticket.id) {
+            <article
+              class="ticket-card"
+              cdkDrag
+              [cdkDragData]="ticket"
+              matRipple
+              tabindex="0"
+              role="button"
+              (click)="openTicket(ticket.id)"
+              (keydown.enter)="openTicket(ticket.id)"
+            >
+              <div class="card-top mono">
+                <span>{{ ticket.id }}</span>
+                <span>{{ ticket.author }} · {{ relTime(ticket.updatedAt) }}</span>
+              </div>
+              <div class="card-title">{{ ticket.title }}</div>
+              <div class="card-excerpt">{{ excerpt(ticket.description) }}</div>
+            </article>
+          } @empty {
+            <div class="col-empty">Drop a ticket here</div>
+          }
+        </div>
+      </section>
+    }
+  </div>
+</section>
