@@ -1,10 +1,19 @@
 <section class="board-page" aria-label="Kanban board">
   <div class="board-bar">
     <h1 class="board-title">Board</h1>
-    <button matButton="tonal" type="button" (click)="openNewTicket()">
-      <span class="material-symbols-rounded btn-icon">add</span>
-      New ticket
-    </button>
+    <div class="board-actions">
+      <a mat-button routerLink="/history" class="history-btn">
+        <span class="material-symbols-rounded btn-icon">history</span>
+        History
+        @if (archivedCount() > 0) {
+          <span class="history-count mono">{{ archivedCount() }}</span>
+        }
+      </a>
+      <button matButton="tonal" type="button" (click)="openNewTicket()">
+        <span class="material-symbols-rounded btn-icon">add</span>
+        New ticket
+      </button>
+    </div>
   </div>
 
   <div class="board-grid" cdkDropListGroup>

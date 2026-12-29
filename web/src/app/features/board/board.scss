@@ -12,6 +12,26 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
+  flex-wrap: wrap;
+}
+
+.board-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.history-btn {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.history-count {
+  margin-inline-start: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  background: var(--mat-sys-surface-container-high);
+  color: var(--mat-sys-on-surface-variant);
 }
 
 .board-title {

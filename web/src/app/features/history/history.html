@@ -1,0 +1,85 @@
+<section class="history-page" aria-label="Ticket history">
+  <header class="history-bar">
+    <div class="history-title-group">
+      <h1 class="history-title">Ticket History</h1>
+      <span class="history-sub">Done tickets age off the board after 7 days and remain here permanently.</span>
+    </div>
+    <a matButton="tonal" routerLink="/board">
+      <span class="material-symbols-rounded btn-icon">arrow_back</span>
+      Back to Board
+    </a>
+  </header>
+
+  <div class="history-controls">
+    <mat-button-toggle-group
+      [value]="scope()"
+      (change)="scope.set($event.value)"
+      aria-label="Filter tickets by state"
+      hideSingleSelectionIndicator
+    >
+      <mat-button-toggle value="all">All ({{ counts().all }})</mat-button-toggle>
+      <mat-button-toggle value="archived">Archived ({{ counts().archived }})</mat-button-toggle>
+      <mat-button-toggle value="done">Done ({{ counts().done }})</mat-button-toggle>
+      <mat-button-toggle value="active">On Board ({{ counts().active }})</mat-button-toggle>
+    </mat-button-toggle-group>
+
+    <div class="filter-wrap">
+      <span class="material-symbols-rounded filter-icon" aria-hidden="true">search</span>
+      <input
+        type="search"
+        class="m3-modern-input filter-input"
+        [ngModel]="filter()"
+        (ngModelChange)="filter.set($event)"
+        placeholder="Filter by ID, title, author…"
+        aria-label="Filter ticket history"
+      />
+    </div>
+  </div>
+
+  <div class="history-card">
+    @for (t of tickets(); track t.id) {
+      <button
+        type="button"
+        class="history-row"
+        matRipple
+        (click)="openTicket(t.id)"
+      >
+        <span class="row-id mono">{{ t.id }}</span>
+
+        <span class="row-main">
+          <span class="row-title">{{ t.title }}</span>
+          @if (isArchived(t)) {
+            <span class="archived-badge mono">Archived</span>
+          }
+        </span>
+
+        <span class="row-status">
+          <span
+            class="status-dot"
+            [style.background-color]="statusMap[t.status].colorVar"
+            aria-hidden="true"
+          ></span>
+          {{ statusMap[t.status].label }}
+        </span>
+
+        <span class="row-author mono">{{ t.author }}</span>
+
+        <span class="row-time mono">
+          @if (t.completedAt) {
+            Done {{ relTime(t.completedAt) }}
+          } @else {
+            {{ relTime(t.updatedAt) }}
+          }
+        </span>
+      </button>
+    } @empty {
+      <div class="history-empty">
+        @if (filter().trim()) {
+          No tickets match "{{ filter() }}".
+        } @else {
+          No tickets in this view yet.
+        }
+      </div>
+    }
+  </div>
+</section>

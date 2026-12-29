@@ -1,6 +1,19 @@
 import { Routes } from '@angular/router';
 
 export const routes: Routes = [
+  { path: '', pathMatch: 'full', redirectTo: 'board' },
+  {
+    path: 'board',
+    loadComponent: () => import('./features/board/board').then((m) => m.Board),
+  },
+  {
+    path: 'tickets/:id',
+    loadComponent: () => import('./features/board/board').then((m) => m.Board),
+  },
+  {
+    path: 'history',
+    loadComponent: () => import('./features/history/history').then((m) => m.History),
+  },
   {
     path: 'wiki',
     loadComponent: () => import('./features/wiki/wiki').then((m) => m.Wiki),
@@ -9,10 +22,5 @@ export const routes: Routes = [
     path: 'wiki/:slug',
     loadComponent: () => import('./features/wiki/wiki').then((m) => m.Wiki),
   },
-  {
-    path: 'board',
-    loadComponent: () => import('./features/board/board').then((m) => m.Board),
-  },
-  { path: '', redirectTo: 'board', pathMatch: 'full' },
   { path: '**', redirectTo: 'board' },
 ];
