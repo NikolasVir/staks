@@ -152,6 +152,11 @@ mat-button-toggle-group {
     gap: 6px;
   }
 
+  li > ul,
+  li > ol {
+    margin: 6px 0 2px;
+  }
+
   a {
     color: var(--mat-sys-primary);
     text-decoration: none;

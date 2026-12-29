@@ -52,29 +52,28 @@ export function renderMarkdown(
   const headings: WikiHeading[] = [];
   const renderer = new Renderer();
 
-  const expandWikiLinks = (htmlFragment: string): string =>
-    htmlFragment.replace(WIKI_LINK_RE, (_, rawSlug: string) => {
+  const expandWikiLinks = (text: string): string =>
+    text.replace(WIKI_LINK_RE, (_, rawSlug: string) => {
       const slug = rawSlug.toLowerCase();
       const label = resolveWikiTitle?.(slug) ?? slug;
       return `<a href="/wiki/${encodeURIComponent(slug)}" class="wiki-ref">${escapeHtml(label)}</a>`;
     });
 
-  renderer.heading = ({ tokens, depth }) => {
+  renderer.text = function (token) {
+    if ('tokens' in token && token.tokens) {
+      return this.parser.parseInline(token.tokens);
+    }
+    return expandWikiLinks(token.text);
+  };
+
+  renderer.heading = function ({ tokens, depth }) {
     const rawText = tokens.map((t) => ('text' in t ? t.text : t.raw)).join('');
-    const htmlText = expandWikiLinks(marked.Parser.parseInline(tokens));
+    const htmlText = this.parser.parseInline(tokens);
     const id = slugify(rawText);
     if (depth === 2 || depth === 3) {
       headings.push({ depth, text: rawText, id });
     }
     return `<h${depth}>${htmlText}</h${depth}>\n`;
-  };
-
-  renderer.paragraph = ({ tokens }) => {
-    return `<p>${expandWikiLinks(marked.Parser.parseInline(tokens))}</p>\n`;
-  };
-
-  renderer.listitem = (token) => {
-    return `<li>${expandWikiLinks(marked.Parser.parseInline(token.tokens))}</li>\n`;
   };
 
   renderer.code = ({ text }) => {
@@ -83,12 +82,12 @@ export function renderMarkdown(
 
   renderer.table = function (token) {
     const headerCells = token.header
-      .map((cell) => `<th>${expandWikiLinks(this.parser.parseInline(cell.tokens))}</th>`)
+      .map((cell) => `<th>${this.parser.parseInline(cell.tokens)}</th>`)
       .join('');
     const bodyRows = token.rows
       .map(
         (row) =>
-          `<tr>${row.map((cell) => `<td>${expandWikiLinks(this.parser.parseInline(cell.tokens))}</td>`).join('')}</tr>`
+          `<tr>${row.map((cell) => `<td>${this.parser.parseInline(cell.tokens)}</td>`).join('')}</tr>`
       )
       .join('');
     return `<div class="table-scroll"><table><thead><tr>${headerCells}</tr></thead><tbody>${bodyRows}</tbody></table></div>\n`;
