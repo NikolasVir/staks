@@ -1,0 +1,335 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+)
+
+const mcpProtocolVersion = "2025-03-26"
+
+type rpcRequest struct {
+	JSONRPC string          `json:"jsonrpc"`
+	ID      json.RawMessage `json:"id,omitempty"`
+	Method  string          `json:"method"`
+	Params  json.RawMessage `json:"params,omitempty"`
+}
+
+type rpcResponse struct {
+	JSONRPC string          `json:"jsonrpc"`
+	ID      json.RawMessage `json:"id,omitempty"`
+	Result  any             `json:"result,omitempty"`
+	Error   *rpcError       `json:"error,omitempty"`
+}
+
+type rpcError struct {
+	Code    int    `json:"code"`
+	Message string `json:"message"`
+}
+
+type mcpToolDef struct {
+	Name        string         `json:"name"`
+	Description string         `json:"description"`
+	InputSchema map[string]any `json:"inputSchema"`
+}
+
+var mcpTools = []mcpToolDef{
+	{
+		Name:        "list_board",
+		Description: "List Kanban board tickets as compact summaries (id, title, status, author, commentCount). Optionally filter by status.",
+		InputSchema: map[string]any{
+			"type": "object",
+			"properties": map[string]any{
+				"status": map[string]any{
+					"type":        "string",
+					"enum":        []string{"backlog", "in_progress", "blocked", "done"},
+					"description": "Optional column filter.",
+				},
+			},
+		},
+	},
+	{
+		Name:        "get_ticket",
+		Description: "Fetch a single ticket with its full Markdown description and all comments.",
+		InputSchema: map[string]any{
+			"type":     "object",
+			"required": []string{"id"},
+			"properties": map[string]any{
+				"id": map[string]any{"type": "string", "description": "Ticket ID, e.g. STK-1"},
+			},
+		},
+	},
+	{
+		Name:        "create_ticket",
+		Description: "Create a new Kanban ticket. Use [[wiki-slug]] in description to link wiki pages.",
+		InputSchema: map[string]any{
+			"type":     "object",
+			"required": []string{"title"},
+			"properties": map[string]any{
+				"title":       map[string]any{"type": "string"},
+				"status":      map[string]any{"type": "string", "enum": []string{"backlog", "in_progress", "blocked", "done"}},
+				"description": map[string]any{"type": "string"},
+			},
+		},
+	},
+	{
+		Name:        "update_ticket",
+		Description: "Update a ticket's title, status column, position, or description.",
+		InputSchema: map[string]any{
+			"type":     "object",
+			"required": []string{"id"},
+			"properties": map[string]any{
+				"id":          map[string]any{"type": "string"},
+				"title":       map[string]any{"type": "string"},
+				"status":      map[string]any{"type": "string", "enum": []string{"backlog", "in_progress", "blocked", "done"}},
+				"position":    map[string]any{"type": "integer"},
+				"description": map[string]any{"type": "string"},
+			},
+		},
+	},
+	{
+		Name:        "add_comment",
+		Description: "Append a progress update or handoff note to a ticket.",
+		InputSchema: map[string]any{
+			"type":     "object",
+			"required": []string{"id", "body"},
+			"properties": map[string]any{
+				"id":   map[string]any{"type": "string"},
+				"body": map[string]any{"type": "string"},
+			},
+		},
+	},
+	{
+		Name:        "list_wiki",
+		Description: "List all wiki pages as compact summaries (id/slug, title, categoryPath, updatedAt, updatedBy) without full content.",
+		InputSchema: map[string]any{"type": "object", "properties": map[string]any{}},
+	},
+	{
+		Name:        "get_wiki",
+		Description: "Fetch a single wiki page with its full Markdown content.",
+		InputSchema: map[string]any{
+			"type":     "object",
+			"required": []string{"slug"},
+			"properties": map[string]any{
+				"slug": map[string]any{"type": "string"},
+			},
+		},
+	},
+	{
+		Name:        "upsert_wiki",
+		Description: "Create a new wiki page, or update an existing page if slug already exists.",
+		InputSchema: map[string]any{
+			"type":     "object",
+			"required": []string{"title", "content"},
+			"properties": map[string]any{
+				"slug":         map[string]any{"type": "string", "description": "Optional slug. If it matches an existing page, updates it; otherwise creates a page."},
+				"title":        map[string]any{"type": "string"},
+				"categoryPath": map[string]any{"type": "array", "items": map[string]any{"type": "string"}},
+				"content":      map[string]any{"type": "string"},
+			},
+		},
+	},
+	{
+		Name:        "search",
+		Description: "Full-text FTS5 search across all wiki pages, tickets, and ticket comments.",
+		InputSchema: map[string]any{
+			"type":     "object",
+			"required": []string{"query"},
+			"properties": map[string]any{
+				"query": map[string]any{"type": "string"},
+			},
+		},
+	},
+}
+
+func (s *Server) handleMCP(w http.ResponseWriter, r *http.Request) {
+	var req rpcRequest
+	if err := decodeJSON(r, &req); err != nil {
+		writeJSON(w, http.StatusBadRequest, rpcResponse{
+			JSONRPC: "2.0",
+			Error:   &rpcError{Code: -32700, Message: "invalid JSON-RPC request: " + err.Error()},
+		})
+		return
+	}
+
+	// JSON-RPC notifications have no id and expect 202 Accepted with empty body.
+	if len(req.ID) == 0 || string(req.ID) == "null" {
+		w.WriteHeader(http.StatusAccepted)
+		return
+	}
+
+	switch req.Method {
+	case "initialize":
+		writeJSON(w, http.StatusOK, rpcResponse{
+			JSONRPC: "2.0",
+			ID:      req.ID,
+			Result: map[string]any{
+				"protocolVersion": mcpProtocolVersion,
+				"capabilities":    map[string]any{"tools": map[string]any{}},
+				"serverInfo":      map[string]any{"name": "staks", "version": "0.2.0"},
+			},
+		})
+	case "ping":
+		writeJSON(w, http.StatusOK, rpcResponse{JSONRPC: "2.0", ID: req.ID, Result: map[string]any{}})
+	case "tools/list":
+		writeJSON(w, http.StatusOK, rpcResponse{
+			JSONRPC: "2.0",
+			ID:      req.ID,
+			Result:  map[string]any{"tools": mcpTools},
+		})
+	case "tools/call":
+		var params struct {
+			Name      string          `json:"name"`
+			Arguments json.RawMessage `json:"arguments"`
+		}
+		if err := json.Unmarshal(req.Params, &params); err != nil {
+			writeJSON(w, http.StatusOK, rpcResponse{
+				JSONRPC: "2.0",
+				ID:      req.ID,
+				Error:   &rpcError{Code: -32602, Message: "invalid tools/call params"},
+			})
+			return
+		}
+		result, err := s.dispatchMCPTool(r.Context(), params.Name, params.Arguments, s.actorFromRequest(r))
+		if err != nil {
+			writeJSON(w, http.StatusOK, rpcResponse{
+				JSONRPC: "2.0",
+				ID:      req.ID,
+				Result: map[string]any{
+					"isError": true,
+					"content": []map[string]string{{"type": "text", "text": err.Error()}},
+				},
+			})
+			return
+		}
+		encoded, _ := json.MarshalIndent(result, "", "  ")
+		writeJSON(w, http.StatusOK, rpcResponse{
+			JSONRPC: "2.0",
+			ID:      req.ID,
+			Result: map[string]any{
+				"content": []map[string]string{{"type": "text", "text": string(encoded)}},
+			},
+		})
+	default:
+		writeJSON(w, http.StatusOK, rpcResponse{
+			JSONRPC: "2.0",
+			ID:      req.ID,
+			Error:   &rpcError{Code: -32601, Message: "method not found: " + req.Method},
+		})
+	}
+}
+
+func (s *Server) dispatchMCPTool(ctx context.Context, name string, rawArgs json.RawMessage, actor string) (any, error) {
+	if len(rawArgs) == 0 {
+		rawArgs = json.RawMessage("{}")
+	}
+
+	switch name {
+	case "list_board":
+		var a struct {
+			Status string `json:"status"`
+		}
+		if err := json.Unmarshal(rawArgs, &a); err != nil {
+			return nil, err
+		}
+		return s.listTicketSummaries(ctx, a.Status)
+
+	case "get_ticket":
+		var a struct {
+			ID string `json:"id"`
+		}
+		if err := json.Unmarshal(rawArgs, &a); err != nil {
+			return nil, err
+		}
+		return s.getTicket(ctx, a.ID)
+
+	case "create_ticket":
+		var a createTicketReq
+		if err := json.Unmarshal(rawArgs, &a); err != nil {
+			return nil, err
+		}
+		return s.createTicket(ctx, a, actor)
+
+	case "update_ticket":
+		var a struct {
+			ID          string  `json:"id"`
+			Title       *string `json:"title"`
+			Status      *string `json:"status"`
+			Position    *int    `json:"position"`
+			Description *string `json:"description"`
+		}
+		if err := json.Unmarshal(rawArgs, &a); err != nil {
+			return nil, err
+		}
+		return s.patchTicket(ctx, a.ID, patchTicketReq{
+			Title:       a.Title,
+			Status:      a.Status,
+			Position:    a.Position,
+			Description: a.Description,
+		}, actor)
+
+	case "add_comment":
+		var a struct {
+			ID   string `json:"id"`
+			Body string `json:"body"`
+		}
+		if err := json.Unmarshal(rawArgs, &a); err != nil {
+			return nil, err
+		}
+		return s.addComment(ctx, a.ID, a.Body, actor)
+
+	case "list_wiki":
+		return s.listWikiSummaries(ctx)
+
+	case "get_wiki":
+		var a struct {
+			Slug string `json:"slug"`
+		}
+		if err := json.Unmarshal(rawArgs, &a); err != nil {
+			return nil, err
+		}
+		return s.getWikiPage(ctx, a.Slug)
+
+	case "upsert_wiki":
+		var a struct {
+			Slug         string   `json:"slug"`
+			Title        string   `json:"title"`
+			CategoryPath []string `json:"categoryPath"`
+			Content      string   `json:"content"`
+		}
+		if err := json.Unmarshal(rawArgs, &a); err != nil {
+			return nil, err
+		}
+		if a.Slug != "" {
+			if _, err := s.getWikiPage(ctx, a.Slug); err == nil {
+				return s.updateWikiPage(ctx, a.Slug, upsertWikiReq{
+					Title:        a.Title,
+					CategoryPath: a.CategoryPath,
+					Content:      a.Content,
+				}, actor)
+			} else if !errors.Is(err, errNotFound) {
+				return nil, err
+			}
+		}
+		return s.createWikiPage(ctx, upsertWikiReq{
+			ID:           a.Slug,
+			Title:        a.Title,
+			CategoryPath: a.CategoryPath,
+			Content:      a.Content,
+		}, actor)
+
+	case "search":
+		var a struct {
+			Query string `json:"query"`
+		}
+		if err := json.Unmarshal(rawArgs, &a); err != nil {
+			return nil, err
+		}
+		return s.searchAll(ctx, a.Query)
+
+	default:
+		return nil, fmt.Errorf("unknown tool: %s", name)
+	}
+}

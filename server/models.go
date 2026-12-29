@@ -1,0 +1,153 @@
+package main
+
+import "strings"
+
+var validStatuses = map[string]bool{
+	"backlog":     true,
+	"in_progress": true,
+	"blocked":     true,
+	"done":        true,
+}
+
+type Ticket struct {
+	ID          string          `json:"id"`
+	Title       string          `json:"title"`
+	Status      string          `json:"status"`
+	Position    int             `json:"position"`
+	Description string          `json:"description"`
+	Author      string          `json:"author"`
+	UpdatedAt   string          `json:"updatedAt"`
+	Comments    []TicketComment `json:"comments"`
+}
+
+type TicketSummary struct {
+	ID           string `json:"id"`
+	Title        string `json:"title"`
+	Status       string `json:"status"`
+	Position     int    `json:"position"`
+	Author       string `json:"author"`
+	UpdatedAt    string `json:"updatedAt"`
+	CommentCount int    `json:"commentCount"`
+}
+
+type TicketComment struct {
+	ID        int64  `json:"id"`
+	Author    string `json:"author"`
+	Body      string `json:"body"`
+	CreatedAt string `json:"createdAt"`
+}
+
+type WikiPage struct {
+	ID           string   `json:"id"`
+	CategoryPath []string `json:"categoryPath"`
+	Title        string   `json:"title"`
+	Content      string   `json:"content"`
+	UpdatedAt    string   `json:"updatedAt"`
+	UpdatedBy    string   `json:"updatedBy"`
+}
+
+type WikiSummary struct {
+	ID           string   `json:"id"`
+	CategoryPath []string `json:"categoryPath"`
+	Title        string   `json:"title"`
+	UpdatedAt    string   `json:"updatedAt"`
+	UpdatedBy    string   `json:"updatedBy"`
+}
+
+type SearchHit struct {
+	Kind  string `json:"kind"`
+	ID    string `json:"id"`
+	Title string `json:"title"`
+	Meta  string `json:"meta"`
+}
+
+type APIKey struct {
+	ID         int64   `json:"id"`
+	Name       string  `json:"name"`
+	Prefix     string  `json:"prefix"`
+	CreatedAt  string  `json:"createdAt"`
+	LastUsedAt *string `json:"lastUsedAt"`
+}
+
+type APIKeyCreated struct {
+	APIKey
+	Key string `json:"key"`
+}
+
+type AuthStatus struct {
+	SetupRequired bool   `json:"setupRequired"`
+	Authenticated bool   `json:"authenticated"`
+	User          string `json:"user,omitempty"`
+}
+
+type createTicketReq struct {
+	Title       string `json:"title"`
+	Status      string `json:"status"`
+	Description string `json:"description"`
+}
+
+type patchTicketReq struct {
+	Title       *string `json:"title"`
+	Status      *string `json:"status"`
+	Position    *int    `json:"position"`
+	Description *string `json:"description"`
+}
+
+type createCommentReq struct {
+	Body string `json:"body"`
+}
+
+type upsertWikiReq struct {
+	ID           string   `json:"id,omitempty"`
+	CategoryPath []string `json:"categoryPath"`
+	Title        string   `json:"title"`
+	Content      string   `json:"content"`
+}
+
+type setupReq struct {
+	Username string `json:"username"`
+	Password string `json:"password"`
+}
+
+type loginReq struct {
+	Password string `json:"password"`
+}
+
+type createKeyReq struct {
+	Name string `json:"name"`
+}
+
+func normalizeCategoryPath(path []string) []string {
+	out := make([]string, 0, len(path))
+	for _, seg := range path {
+		if s := strings.TrimSpace(seg); s != "" {
+			out = append(out, s)
+		}
+	}
+	if len(out) == 0 {
+		return []string{"General"}
+	}
+	return out
+}
+
+func slugify(s string) string {
+	var b strings.Builder
+	prevDash := false
+	for _, r := range strings.ToLower(strings.TrimSpace(s)) {
+		switch {
+		case (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9'):
+			b.WriteRune(r)
+			prevDash = false
+		default:
+			if b.Len() > 0 && !prevDash {
+				b.WriteByte('-')
+				prevDash = true
+			}
+		}
+	}
+	res := strings.TrimRight(b.String(), "-")
+	if res == "" {
+		return "page"
+	}
+	return res
+}

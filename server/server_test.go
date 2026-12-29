@@ -1,0 +1,260 @@
+package main
+
+import (
+	"archive/zip"
+	"bytes"
+	"encoding/json"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+func newTestServer(t *testing.T) (http.Handler, *http.Cookie) {
+	t.Helper()
+	dbPath := filepath.Join(t.TempDir(), "staks.db")
+	db, err := openDB(dbPath)
+	if err != nil {
+		t.Fatalf("openDB: %v", err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+
+	webDir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(webDir, "index.html"), []byte("<!doctype html><html>STAKS</html>"), 0o644); err != nil {
+		t.Fatalf("write index.html: %v", err)
+	}
+
+	srv := &Server{
+		db:          db,
+		defaultUser: "admin",
+		webDir:      webDir,
+		logger:      slog.New(slog.NewTextHandler(io.Discard, nil)),
+	}
+	h := srv.routes()
+
+	// Complete first-run setup and capture owner session cookie.
+	rec := doReq(t, h, "POST", "/api/auth/setup", map[string]any{
+		"username": "admin",
+		"password": "test-password-123",
+	}, nil, "")
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("setup status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+	cookies := rec.Result().Cookies()
+	if len(cookies) == 0 {
+		t.Fatalf("expected session cookie after setup")
+	}
+	return h, cookies[0]
+}
+
+func doReq(t *testing.T, h http.Handler, method, target string, body any, cookie *http.Cookie, bearer string) *httptest.ResponseRecorder {
+	t.Helper()
+	var buf bytes.Buffer
+	if body != nil {
+		if err := json.NewEncoder(&buf).Encode(body); err != nil {
+			t.Fatalf("encode request: %v", err)
+		}
+	}
+	req := httptest.NewRequest(method, target, &buf)
+	req.Header.Set("Content-Type", "application/json")
+	if cookie != nil {
+		req.AddCookie(cookie)
+	}
+	if bearer != "" {
+		req.Header.Set("Authorization", "Bearer "+bearer)
+	}
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	return rec
+}
+
+func TestAuthAndAPIKeys(t *testing.T) {
+	h, cookie := newTestServer(t)
+
+	// Unauthenticated API & MCP calls fail with 401
+	if rec := doReq(t, h, "GET", "/api/tickets", nil, nil, ""); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("expected 401 for unauthenticated /api/tickets, got %d", rec.Code)
+	}
+	if rec := doReq(t, h, "POST", "/mcp", map[string]any{"jsonrpc": "2.0", "id": 1, "method": "ping"}, nil, ""); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("expected 401 for unauthenticated /mcp, got %d", rec.Code)
+	}
+
+	// Owner creates an API key for an agent
+	keyRec := doReq(t, h, "POST", "/api/keys", map[string]any{"name": "agent-a"}, cookie, "")
+	if keyRec.Code != http.StatusCreated {
+		t.Fatalf("POST /api/keys status = %d, body = %s", keyRec.Code, keyRec.Body.String())
+	}
+	var createdKey APIKeyCreated
+	_ = json.Unmarshal(keyRec.Body.Bytes(), &createdKey)
+	if createdKey.Key == "" || createdKey.Name != "agent-a" {
+		t.Fatalf("unexpected api key response: %+v", createdKey)
+	}
+
+	// Agent cannot manage keys (403 Forbidden)
+	if rec := doReq(t, h, "GET", "/api/keys", nil, nil, createdKey.Key); rec.Code != http.StatusForbidden {
+		t.Fatalf("expected 403 for agent GET /api/keys, got %d", rec.Code)
+	}
+
+	// Agent creates a ticket and gets attributed as agent-a
+	tRec := doReq(t, h, "POST", "/api/tickets", map[string]any{
+		"title":  "Agent created task",
+		"status": "backlog",
+	}, nil, createdKey.Key)
+	if tRec.Code != http.StatusCreated {
+		t.Fatalf("agent POST /api/tickets status = %d", tRec.Code)
+	}
+	var ticket Ticket
+	_ = json.Unmarshal(tRec.Body.Bytes(), &ticket)
+	if ticket.Author != "agent-a" {
+		t.Fatalf("expected author=agent-a, got %q", ticket.Author)
+	}
+
+	// Revoking key immediately blocks subsequent calls
+	delRec := doReq(t, h, "DELETE", "/api/keys/1", nil, cookie, "")
+	if delRec.Code != http.StatusNoContent {
+		t.Fatalf("DELETE /api/keys/1 status = %d", delRec.Code)
+	}
+	if rec := doReq(t, h, "GET", "/api/tickets", nil, nil, createdKey.Key); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("expected 401 after key revoke, got %d", rec.Code)
+	}
+
+	// Login with wrong password fails, right password succeeds
+	if rec := doReq(t, h, "POST", "/api/auth/login", map[string]any{"password": "wrong"}, nil, ""); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("expected 401 for bad password, got %d", rec.Code)
+	}
+	if rec := doReq(t, h, "POST", "/api/auth/login", map[string]any{"password": "test-password-123"}, nil, ""); rec.Code != http.StatusOK {
+		t.Fatalf("expected 200 for valid login, got %d", rec.Code)
+	}
+}
+
+func TestWikiTicketsSearchAndExport(t *testing.T) {
+	h, cookie := newTestServer(t)
+
+	// Create wiki page
+	rec := doReq(t, h, "POST", "/api/wiki", map[string]any{
+		"categoryPath": []string{"Infrastructure", "Servers"},
+		"title":        "Server Baseline",
+		"content":      "## Hardware\nLinux server on 10.0.0.10 with rootless Podman.",
+	}, cookie, "")
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("POST /api/wiki status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+	var created WikiPage
+	_ = json.Unmarshal(rec.Body.Bytes(), &created)
+	if created.ID != "server-baseline" {
+		t.Fatalf("unexpected slug: %q", created.ID)
+	}
+
+	// Summary mode omits full content
+	sumRec := doReq(t, h, "GET", "/api/wiki?summary=1", nil, cookie, "")
+	if sumRec.Code != http.StatusOK || bytes.Contains(sumRec.Body.Bytes(), []byte("rootless Podman")) {
+		t.Fatalf("summary wiki leaked content or failed: status=%d body=%s", sumRec.Code, sumRec.Body.String())
+	}
+
+	// Create ticket, move it, comment on it
+	tRec := doReq(t, h, "POST", "/api/tickets", map[string]any{
+		"title":       "Configure UPS NUT",
+		"status":      "backlog",
+		"description": "See [[server-baseline]]",
+	}, cookie, "")
+	if tRec.Code != http.StatusCreated {
+		t.Fatalf("POST ticket status = %d", tRec.Code)
+	}
+	if rec := doReq(t, h, "PATCH", "/api/tickets/STK-1", map[string]any{"status": "in_progress", "position": 0}, cookie, ""); rec.Code != http.StatusOK {
+		t.Fatalf("PATCH ticket status = %d", rec.Code)
+	}
+	if rec := doReq(t, h, "POST", "/api/tickets/STK-1/comments", map[string]any{"body": "USB HID cyberpower ok"}, cookie, ""); rec.Code != http.StatusCreated {
+		t.Fatalf("POST comment status = %d", rec.Code)
+	}
+
+	// FTS5 search finds comment text
+	sRec := doReq(t, h, "GET", "/api/search?q=cyberpower", nil, cookie, "")
+	var hits []SearchHit
+	_ = json.Unmarshal(sRec.Body.Bytes(), &hits)
+	if len(hits) != 1 || hits[0].ID != "STK-1" {
+		t.Fatalf("unexpected search hits: %+v", hits)
+	}
+
+	// Export returns valid zip with both wiki and ticket markdown files
+	expRec := doReq(t, h, "GET", "/api/export", nil, cookie, "")
+	if expRec.Code != http.StatusOK {
+		t.Fatalf("GET /api/export status = %d", expRec.Code)
+	}
+	zr, err := zip.NewReader(bytes.NewReader(expRec.Body.Bytes()), int64(expRec.Body.Len()))
+	if err != nil {
+		t.Fatalf("invalid zip export: %v", err)
+	}
+	if len(zr.File) != 2 {
+		t.Fatalf("expected 2 files in zip export, got %d", len(zr.File))
+	}
+
+	// SPA deep link stays public, unknown /api returns 404
+	if spa := doReq(t, h, "GET", "/wiki/some-page", nil, nil, ""); spa.Code != http.StatusOK {
+		t.Fatalf("expected 200 for SPA route, got %d", spa.Code)
+	}
+	if nf := doReq(t, h, "GET", "/api/does-not-exist", nil, cookie, ""); nf.Code != http.StatusNotFound {
+		t.Fatalf("expected 404 for unknown /api route, got %d", nf.Code)
+	}
+}
+
+func TestMCPEndpoint(t *testing.T) {
+	h, cookie := newTestServer(t)
+
+	// Create Bearer key for an MCP agent
+	keyRec := doReq(t, h, "POST", "/api/keys", map[string]any{"name": "mcp-bot"}, cookie, "")
+	var createdKey APIKeyCreated
+	_ = json.Unmarshal(keyRec.Body.Bytes(), &createdKey)
+
+	// initialize
+	initRec := doReq(t, h, "POST", "/mcp", map[string]any{
+		"jsonrpc": "2.0",
+		"id":      1,
+		"method":  "initialize",
+	}, nil, createdKey.Key)
+	if initRec.Code != http.StatusOK || !bytes.Contains(initRec.Body.Bytes(), []byte(mcpProtocolVersion)) {
+		t.Fatalf("MCP initialize failed: status=%d body=%s", initRec.Code, initRec.Body.String())
+	}
+
+	// tools/list
+	listRec := doReq(t, h, "POST", "/mcp", map[string]any{
+		"jsonrpc": "2.0",
+		"id":      2,
+		"method":  "tools/list",
+	}, nil, createdKey.Key)
+	if listRec.Code != http.StatusOK || !bytes.Contains(listRec.Body.Bytes(), []byte("upsert_wiki")) {
+		t.Fatalf("MCP tools/list failed: %s", listRec.Body.String())
+	}
+
+	// tools/call upsert_wiki as mcp-bot
+	callRec := doReq(t, h, "POST", "/mcp", map[string]any{
+		"jsonrpc": "2.0",
+		"id":      3,
+		"method":  "tools/call",
+		"params": map[string]any{
+			"name": "upsert_wiki",
+			"arguments": map[string]any{
+				"slug":         "voice-notes",
+				"title":        "Voice Notes",
+				"categoryPath": []string{"Docs", "Automation"},
+				"content":      "TTS latency benchmark.",
+			},
+		},
+	}, nil, createdKey.Key)
+	if callRec.Code != http.StatusOK || !bytes.Contains(callRec.Body.Bytes(), []byte(`\"updatedBy\": \"mcp-bot\"`)) {
+		t.Fatalf("MCP upsert_wiki failed: %s", callRec.Body.String())
+	}
+
+	// tools/call list_wiki returns compact summary without content body
+	wikiListRec := doReq(t, h, "POST", "/mcp", map[string]any{
+		"jsonrpc": "2.0",
+		"id":      4,
+		"method":  "tools/call",
+		"params":  map[string]any{"name": "list_wiki", "arguments": map[string]any{}},
+	}, nil, createdKey.Key)
+	if wikiListRec.Code != http.StatusOK || bytes.Contains(wikiListRec.Body.Bytes(), []byte("Piper TTS latency")) {
+		t.Fatalf("MCP list_wiki should omit body content: %s", wikiListRec.Body.String())
+	}
+}
