@@ -1,0 +1,15 @@
+services:
+  staks:
+    build:
+      context: .
+      dockerfile: Containerfile
+    container_name: staks
+    restart: unless-stopped
+    ports:
+      - "8083:8083"
+    environment:
+      STAKS_DEFAULT_USER: admin
+      # Optional: bootstrap initial owner password on first start
+      # STAKS_PASSWORD: change-me-please
+    volumes:
+      - ./data:/data

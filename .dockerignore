@@ -1,0 +1,10 @@
+.git
+.gitignore
+/data/
+/local-dev/
+web/node_modules/
+web/dist/
+web/.angular/
+*.db
+*.db-shm
+*.db-wal
