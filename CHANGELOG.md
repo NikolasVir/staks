@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.1](https://github.com/NikolasVir/staks/compare/v1.0.0...v1.0.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* **web:** support nested lists in markdown ([e236c64](https://github.com/NikolasVir/staks/commit/e236c647edac3bfa41e6c202a8fed541af7b1226))
+
 ## 1.0.0 (2026-12-29)
 
 
