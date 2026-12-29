@@ -17,7 +17,7 @@ func (s *Server) handleExport(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "failed to load wiki pages for export")
 		return
 	}
-	tickets, err := s.listTickets(ctx, "")
+	tickets, err := s.listTickets(ctx, "", false)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to load tickets for export")
 		return

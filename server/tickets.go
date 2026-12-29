@@ -8,9 +8,27 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 )
 
-func (s *Server) listTickets(ctx context.Context, statusFilter string) ([]Ticket, error) {
+const doneBoardRetention = 7 * 24 * time.Hour
+
+func isTicketArchived(t Ticket, now time.Time) bool {
+	if t.Status != "done" {
+		return false
+	}
+	raw := t.UpdatedAt
+	if t.CompletedAt != nil && *t.CompletedAt != "" {
+		raw = *t.CompletedAt
+	}
+	ts, err := time.Parse(time.RFC3339, raw)
+	if err != nil {
+		return false
+	}
+	return now.Sub(ts) > doneBoardRetention
+}
+
+func (s *Server) listTickets(ctx context.Context, statusFilter string, activeOnly bool) ([]Ticket, error) {
 	if statusFilter != "" && !validStatuses[statusFilter] {
 		return nil, fmt.Errorf("%w: invalid status %q (use backlog, in_progress, blocked, done)", errBadRequest, statusFilter)
 	}
@@ -20,7 +38,7 @@ func (s *Server) listTickets(ctx context.Context, statusFilter string) ([]Ticket
 	if statusFilter != "" {
 		rows, err = s.db.QueryContext(
 			ctx,
-			`SELECT id, title, status, position, description, author, updated_at
+			`SELECT id, title, status, position, description, author, updated_at, completed_at
 			 FROM tickets
 			 WHERE status = ?
 			 ORDER BY position ASC, updated_at DESC`,
@@ -29,7 +47,7 @@ func (s *Server) listTickets(ctx context.Context, statusFilter string) ([]Ticket
 	} else {
 		rows, err = s.db.QueryContext(
 			ctx,
-			`SELECT id, title, status, position, description, author, updated_at
+			`SELECT id, title, status, position, description, author, updated_at, completed_at
 			 FROM tickets
 			 ORDER BY status ASC, position ASC, updated_at DESC`,
 		)
@@ -39,12 +57,21 @@ func (s *Server) listTickets(ctx context.Context, statusFilter string) ([]Ticket
 	}
 	defer rows.Close()
 
+	now := time.Now().UTC()
 	tickets := make([]Ticket, 0)
 	byID := make(map[string]int)
 	for rows.Next() {
 		var t Ticket
-		if err := rows.Scan(&t.ID, &t.Title, &t.Status, &t.Position, &t.Description, &t.Author, &t.UpdatedAt); err != nil {
+		var completedAt sql.NullString
+		if err := rows.Scan(&t.ID, &t.Title, &t.Status, &t.Position, &t.Description, &t.Author, &t.UpdatedAt, &completedAt); err != nil {
 			return nil, err
+		}
+		if completedAt.Valid && completedAt.String != "" {
+			v := completedAt.String
+			t.CompletedAt = &v
+		}
+		if activeOnly && isTicketArchived(t, now) {
+			continue
 		}
 		t.Comments = make([]TicketComment, 0)
 		byID[t.ID] = len(tickets)
@@ -78,8 +105,8 @@ func (s *Server) listTickets(ctx context.Context, statusFilter string) ([]Ticket
 	return tickets, cRows.Err()
 }
 
-func (s *Server) listTicketSummaries(ctx context.Context, statusFilter string) ([]TicketSummary, error) {
-	tickets, err := s.listTickets(ctx, statusFilter)
+func (s *Server) listTicketSummaries(ctx context.Context, statusFilter string, activeOnly bool) ([]TicketSummary, error) {
+	tickets, err := s.listTickets(ctx, statusFilter, activeOnly)
 	if err != nil {
 		return nil, err
 	}
@@ -92,6 +119,7 @@ func (s *Server) listTicketSummaries(ctx context.Context, statusFilter string) (
 			Position:     t.Position,
 			Author:       t.Author,
 			UpdatedAt:    t.UpdatedAt,
+			CompletedAt:  t.CompletedAt,
 			CommentCount: len(t.Comments),
 		}
 	}
@@ -133,6 +161,13 @@ func (s *Server) createTicket(ctx context.Context, req createTicketReq, actor st
 		return Ticket{}, err
 	}
 
+	now := nowISO()
+	var completedAt *string
+	if status == "done" {
+		v := now
+		completedAt = &v
+	}
+
 	ticket := Ticket{
 		ID:          id,
 		Title:       title,
@@ -140,14 +175,15 @@ func (s *Server) createTicket(ctx context.Context, req createTicketReq, actor st
 		Position:    0,
 		Description: req.Description,
 		Author:      actor,
-		UpdatedAt:   nowISO(),
+		UpdatedAt:   now,
+		CompletedAt: completedAt,
 		Comments:    make([]TicketComment, 0),
 	}
 
 	_, err = tx.ExecContext(
 		ctx,
-		`INSERT INTO tickets (id, title, status, position, description, author, updated_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		`INSERT INTO tickets (id, title, status, position, description, author, updated_at, completed_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
 		ticket.ID,
 		ticket.Title,
 		ticket.Status,
@@ -155,6 +191,7 @@ func (s *Server) createTicket(ctx context.Context, req createTicketReq, actor st
 		ticket.Description,
 		ticket.Author,
 		ticket.UpdatedAt,
+		nullableString(ticket.CompletedAt),
 	)
 	if err != nil {
 		return Ticket{}, err
@@ -201,6 +238,14 @@ func (s *Server) patchTicket(ctx context.Context, id string, req patchTicketReq,
 		ticket.Status = *req.Status
 	}
 
+	now := nowISO()
+	if ticket.Status == "done" && (prevStatus != "done" || ticket.CompletedAt == nil) {
+		v := now
+		ticket.CompletedAt = &v
+	} else if ticket.Status != "done" {
+		ticket.CompletedAt = nil
+	}
+
 	reposition := req.Position != nil || ticket.Status != prevStatus
 	targetPos := ticket.Position
 	if req.Position != nil {
@@ -210,15 +255,18 @@ func (s *Server) patchTicket(ctx context.Context, id string, req patchTicketReq,
 	}
 
 	ticket.Author = actor
-	ticket.UpdatedAt = nowISO()
+	ticket.UpdatedAt = now
 	_, err = tx.ExecContext(
 		ctx,
-		`UPDATE tickets SET title = ?, status = ?, description = ?, author = ?, updated_at = ? WHERE id = ?`,
+		`UPDATE tickets
+		 SET title = ?, status = ?, description = ?, author = ?, updated_at = ?, completed_at = ?
+		 WHERE id = ?`,
 		ticket.Title,
 		ticket.Status,
 		ticket.Description,
 		ticket.Author,
 		ticket.UpdatedAt,
+		nullableString(ticket.CompletedAt),
 		ticket.ID,
 	)
 	if err != nil {
@@ -326,8 +374,10 @@ func (s *Server) addComment(ctx context.Context, ticketID, rawBody, actor string
 
 func (s *Server) handleListTickets(w http.ResponseWriter, r *http.Request) {
 	statusFilter := strings.TrimSpace(r.URL.Query().Get("status"))
+	activeOnly := isTruthy(r.URL.Query().Get("active"))
+
 	if isTruthy(r.URL.Query().Get("summary")) {
-		summaries, err := s.listTicketSummaries(r.Context(), statusFilter)
+		summaries, err := s.listTicketSummaries(r.Context(), statusFilter, activeOnly)
 		if errors.Is(err, errBadRequest) {
 			writeError(w, http.StatusBadRequest, strings.TrimPrefix(err.Error(), errBadRequest.Error()+": "))
 			return
@@ -340,7 +390,7 @@ func (s *Server) handleListTickets(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	tickets, err := s.listTickets(r.Context(), statusFilter)
+	tickets, err := s.listTickets(r.Context(), statusFilter, activeOnly)
 	if errors.Is(err, errBadRequest) {
 		writeError(w, http.StatusBadRequest, strings.TrimPrefix(err.Error(), errBadRequest.Error()+": "))
 		return
@@ -440,6 +490,13 @@ func (s *Server) handleAddComment(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, comment)
 }
 
+func nullableString(p *string) sql.NullString {
+	if p == nil || *p == "" {
+		return sql.NullString{}
+	}
+	return sql.NullString{String: *p, Valid: true}
+}
+
 type queryRunner interface {
 	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
 	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
@@ -447,14 +504,19 @@ type queryRunner interface {
 
 func (s *Server) loadTicket(ctx context.Context, q queryRunner, id string) (Ticket, error) {
 	var t Ticket
+	var completedAt sql.NullString
 	err := q.QueryRowContext(
 		ctx,
-		`SELECT id, title, status, position, description, author, updated_at
+		`SELECT id, title, status, position, description, author, updated_at, completed_at
 		 FROM tickets WHERE id = ?`,
 		id,
-	).Scan(&t.ID, &t.Title, &t.Status, &t.Position, &t.Description, &t.Author, &t.UpdatedAt)
+	).Scan(&t.ID, &t.Title, &t.Status, &t.Position, &t.Description, &t.Author, &t.UpdatedAt, &completedAt)
 	if err != nil {
 		return Ticket{}, err
+	}
+	if completedAt.Valid && completedAt.String != "" {
+		v := completedAt.String
+		t.CompletedAt = &v
 	}
 	t.Comments = make([]TicketComment, 0)
 

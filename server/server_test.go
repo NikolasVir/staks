@@ -3,6 +3,7 @@ package main
 import (
 	"archive/zip"
 	"bytes"
+	"database/sql"
 	"encoding/json"
 	"io"
 	"log/slog"
@@ -11,9 +12,10 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
-func newTestServer(t *testing.T) (http.Handler, *http.Cookie) {
+func newTestServerWithDB(t *testing.T) (http.Handler, *http.Cookie, *sql.DB) {
 	t.Helper()
 	dbPath := filepath.Join(t.TempDir(), "staks.db")
 	db, err := openDB(dbPath)
@@ -47,7 +49,12 @@ func newTestServer(t *testing.T) (http.Handler, *http.Cookie) {
 	if len(cookies) == 0 {
 		t.Fatalf("expected session cookie after setup")
 	}
-	return h, cookies[0]
+	return h, cookies[0], db
+}
+
+func newTestServer(t *testing.T) (http.Handler, *http.Cookie) {
+	h, cookie, _ := newTestServerWithDB(t)
+	return h, cookie
 }
 
 func doReq(t *testing.T, h http.Handler, method, target string, body any, cookie *http.Cookie, bearer string) *httptest.ResponseRecorder {
@@ -254,7 +261,57 @@ func TestMCPEndpoint(t *testing.T) {
 		"method":  "tools/call",
 		"params":  map[string]any{"name": "list_wiki", "arguments": map[string]any{}},
 	}, nil, createdKey.Key)
-	if wikiListRec.Code != http.StatusOK || bytes.Contains(wikiListRec.Body.Bytes(), []byte("Piper TTS latency")) {
+	if wikiListRec.Code != http.StatusOK || bytes.Contains(wikiListRec.Body.Bytes(), []byte("TTS latency")) {
 		t.Fatalf("MCP list_wiki should omit body content: %s", wikiListRec.Body.String())
+	}
+}
+
+func TestDoneRetentionAndArchive(t *testing.T) {
+	h, cookie, db := newTestServerWithDB(t)
+
+	// Create backlog ticket -> completedAt is nil
+	rec := doReq(t, h, "POST", "/api/tickets", map[string]any{"title": "Old task", "status": "backlog"}, cookie, "")
+	var t1 Ticket
+	_ = json.Unmarshal(rec.Body.Bytes(), &t1)
+	if t1.CompletedAt != nil {
+		t.Fatalf("expected nil completedAt for backlog ticket, got %v", *t1.CompletedAt)
+	}
+
+	// Move to done -> completedAt is set
+	doneRec := doReq(t, h, "PATCH", "/api/tickets/STK-1", map[string]any{"status": "done"}, cookie, "")
+	_ = json.Unmarshal(doneRec.Body.Bytes(), &t1)
+	if t1.CompletedAt == nil {
+		t.Fatalf("expected completedAt when moved to done")
+	}
+
+	// Backdate completed_at to 8 days ago -> hidden from ?active=1, still present in full history & GET /api/tickets/STK-1
+	oldTS := time.Now().UTC().Add(-8 * 24 * time.Hour).Format(time.RFC3339)
+	if _, err := db.Exec(`UPDATE tickets SET completed_at = ? WHERE id = 'STK-1'`, oldTS); err != nil {
+		t.Fatalf("backdate completed_at: %v", err)
+	}
+
+	activeRec := doReq(t, h, "GET", "/api/tickets?active=1", nil, cookie, "")
+	var active []Ticket
+	_ = json.Unmarshal(activeRec.Body.Bytes(), &active)
+	if len(active) != 0 {
+		t.Fatalf("expected 0 active tickets after 8d done, got %d", len(active))
+	}
+
+	allRec := doReq(t, h, "GET", "/api/tickets", nil, cookie, "")
+	var all []Ticket
+	_ = json.Unmarshal(allRec.Body.Bytes(), &all)
+	if len(all) != 1 || all[0].ID != "STK-1" {
+		t.Fatalf("expected archived ticket preserved in full list, got %+v", all)
+	}
+
+	if single := doReq(t, h, "GET", "/api/tickets/STK-1", nil, cookie, ""); single.Code != http.StatusOK {
+		t.Fatalf("expected permalink GET /api/tickets/STK-1 to return 200, got %d", single.Code)
+	}
+
+	// Reopening clears completedAt and returns it to active board
+	reopenRec := doReq(t, h, "PATCH", "/api/tickets/STK-1", map[string]any{"status": "in_progress"}, cookie, "")
+	_ = json.Unmarshal(reopenRec.Body.Bytes(), &t1)
+	if t1.CompletedAt != nil {
+		t.Fatalf("expected nil completedAt after reopening, got %v", *t1.CompletedAt)
 	}
 }

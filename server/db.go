@@ -42,13 +42,14 @@ CREATE TABLE IF NOT EXISTS wiki_pages (
 );
 
 CREATE TABLE IF NOT EXISTS tickets (
-	id          TEXT PRIMARY KEY,
-	title       TEXT NOT NULL,
-	status      TEXT NOT NULL CHECK (status IN ('backlog', 'in_progress', 'blocked', 'done')),
-	position    INTEGER NOT NULL DEFAULT 0,
-	description TEXT NOT NULL DEFAULT '',
-	author      TEXT NOT NULL,
-	updated_at  TEXT NOT NULL
+	id           TEXT PRIMARY KEY,
+	title        TEXT NOT NULL,
+	status       TEXT NOT NULL CHECK (status IN ('backlog', 'in_progress', 'blocked', 'done')),
+	position     INTEGER NOT NULL DEFAULT 0,
+	description  TEXT NOT NULL DEFAULT '',
+	author       TEXT NOT NULL,
+	updated_at   TEXT NOT NULL,
+	completed_at TEXT
 );
 
 CREATE INDEX IF NOT EXISTS idx_tickets_status_pos ON tickets(status, position);
@@ -109,7 +110,25 @@ func openDB(dbPath string) (*sql.DB, error) {
 		_ = db.Close()
 		return nil, fmt.Errorf("init schema: %w", err)
 	}
+	if err := migrateDB(db); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("migrate schema: %w", err)
+	}
 	return db, nil
+}
+
+func migrateDB(db *sql.DB) error {
+	var count int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM pragma_table_info('tickets') WHERE name = 'completed_at'`).Scan(&count); err != nil {
+		return err
+	}
+	if count == 0 {
+		if _, err := db.Exec(`ALTER TABLE tickets ADD COLUMN completed_at TEXT`); err != nil {
+			return err
+		}
+	}
+	_, err := db.Exec(`UPDATE tickets SET completed_at = updated_at WHERE status = 'done' AND completed_at IS NULL`)
+	return err
 }
 
 func indexWikiTx(ctx context.Context, tx *sql.Tx, page WikiPage) error {

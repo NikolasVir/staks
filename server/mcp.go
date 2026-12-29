@@ -38,7 +38,7 @@ type mcpToolDef struct {
 var mcpTools = []mcpToolDef{
 	{
 		Name:        "list_board",
-		Description: "List Kanban board tickets as compact summaries (id, title, status, author, commentCount). Optionally filter by status.",
+		Description: "List Kanban board tickets as compact summaries (id, title, status, author, completedAt, commentCount). By default excludes Done tickets older than 7 days; pass includeArchived=true for full history.",
 		InputSchema: map[string]any{
 			"type": "object",
 			"properties": map[string]any{
@@ -46,6 +46,10 @@ var mcpTools = []mcpToolDef{
 					"type":        "string",
 					"enum":        []string{"backlog", "in_progress", "blocked", "done"},
 					"description": "Optional column filter.",
+				},
+				"includeArchived": map[string]any{
+					"type":        "boolean",
+					"description": "Include Done tickets completed more than 7 days ago.",
 				},
 			},
 		},
@@ -229,12 +233,13 @@ func (s *Server) dispatchMCPTool(ctx context.Context, name string, rawArgs json.
 	switch name {
 	case "list_board":
 		var a struct {
-			Status string `json:"status"`
+			Status          string `json:"status"`
+			IncludeArchived bool   `json:"includeArchived"`
 		}
 		if err := json.Unmarshal(rawArgs, &a); err != nil {
 			return nil, err
 		}
-		return s.listTicketSummaries(ctx, a.Status)
+		return s.listTicketSummaries(ctx, a.Status, !a.IncludeArchived)
 
 	case "get_ticket":
 		var a struct {

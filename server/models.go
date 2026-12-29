@@ -17,17 +17,19 @@ type Ticket struct {
 	Description string          `json:"description"`
 	Author      string          `json:"author"`
 	UpdatedAt   string          `json:"updatedAt"`
+	CompletedAt *string         `json:"completedAt"`
 	Comments    []TicketComment `json:"comments"`
 }
 
 type TicketSummary struct {
-	ID           string `json:"id"`
-	Title        string `json:"title"`
-	Status       string `json:"status"`
-	Position     int    `json:"position"`
-	Author       string `json:"author"`
-	UpdatedAt    string `json:"updatedAt"`
-	CommentCount int    `json:"commentCount"`
+	ID           string  `json:"id"`
+	Title        string  `json:"title"`
+	Status       string  `json:"status"`
+	Position     int     `json:"position"`
+	Author       string  `json:"author"`
+	UpdatedAt    string  `json:"updatedAt"`
+	CompletedAt  *string `json:"completedAt"`
+	CommentCount int     `json:"commentCount"`
 }
 
 type TicketComment struct {
