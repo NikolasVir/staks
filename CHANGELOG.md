@@ -1,0 +1,24 @@
+# Changelog
+
+## 1.0.0 (2026-12-29)
+
+
+### Features
+
+* **app:** expose build version in api and ui ([57fe5ba](https://github.com/NikolasVir/staks/commit/57fe5ba1ff6ad1130c7b716571afd3304a6e61ad))
+* **server:** add go sqlite api, auth, and mcp ([84a4166](https://github.com/NikolasVir/staks/commit/84a4166c32fcb89119f1013ea843bf539692292c))
+* **server:** track completion and 7-day archive ([13bf7f5](https://github.com/NikolasVir/staks/commit/13bf7f534bf687ac111819468cb39cf42efa4665))
+* **web:** add auth, board, wiki, and dialogs ([d2f687d](https://github.com/NikolasVir/staks/commit/d2f687d8dcf512848cd1242ab48d70788991f08a))
+* **web:** add ticket history view and route ([72612d7](https://github.com/NikolasVir/staks/commit/72612d73b284c11d5ab0c9ff10258cae8d322b08))
+* **web:** add ticket permalinks and archive rule ([c70d99b](https://github.com/NikolasVir/staks/commit/c70d99b4867990f0dd896ba631169956fd9b24ca))
+* **web:** scaffold angular material workspace ([605ae30](https://github.com/NikolasVir/staks/commit/605ae30d7b1dd57f4e3e6f1310d1711ed6a2d57c))
+
+
+### Bug Fixes
+
+* **ci:** pin pnpm version in web job ([743861e](https://github.com/NikolasVir/staks/commit/743861e2e14e252f13b84deb1a1b9bc02ad44b4c))
+
+
+### Continuous Integration
+
+* add ci, commitlint, and release workflows ([af6516b](https://github.com/NikolasVir/staks/commit/af6516b810856277631d55f5d6f9d95ee3501a11))
