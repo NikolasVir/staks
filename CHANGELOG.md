@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.2.0](https://github.com/NikolasVir/staks/compare/v1.1.0...v1.2.0) (2026-12-30)
+
+
+### Features
+
+* **web:** replace ticket modal with full page ([b4b922d](https://github.com/NikolasVir/staks/commit/b4b922d69d6fef6242bc982303f28463094a1a11))
+
+
+### Bug Fixes
+
+* **web:** fix sidebar focus, footer and version ([dc9e000](https://github.com/NikolasVir/staks/commit/dc9e00010300079cd2b26d5f19e8883667367746))
+
 ## [1.1.0](https://github.com/NikolasVir/staks/compare/v1.0.1...v1.1.0) (2026-12-30)
 
 
