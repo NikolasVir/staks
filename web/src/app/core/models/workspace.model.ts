@@ -37,6 +37,7 @@ export interface Ticket {
   status: TicketStatus;
   position: number;
   description: string;
+  needsHuman: boolean;
   author: string;
   updatedAt: string;
   completedAt: string | null;

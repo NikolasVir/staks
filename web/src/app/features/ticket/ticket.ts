@@ -192,6 +192,22 @@ export class TicketView {
     }
   }
 
+  protected async toggleNeedsHuman(): Promise<void> {
+    const t = this.ticket();
+    if (!t) return;
+    const next = !t.needsHuman;
+    try {
+      await this.store.updateTicket(t.id, { needsHuman: next });
+      this.snackBar.open(
+        next ? `${t.id} flagged as Needs human` : `${t.id} marked AI-ready`,
+        undefined,
+        { duration: 2200 }
+      );
+    } catch {
+      this.snackBar.open('Failed to update ticket', undefined, { duration: 2500 });
+    }
+  }
+
   protected enterEdit(): void {
     const t = this.ticket();
     if (!t) return;

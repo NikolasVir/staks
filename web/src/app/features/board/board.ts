@@ -1,10 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { CdkDragDrop, DragDropModule } from '@angular/cdk/drag-drop';
 import { MatButtonModule } from '@angular/material/button';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatRippleModule } from '@angular/material/core';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { WorkspaceStore } from '../../core/data/workspace-store';
 import { formatRelativeTime, isTicketRef } from '../../core/data/markdown';
 import {
@@ -18,7 +20,14 @@ import { navigateToTicket, openCreateDialog } from '../../shared/dialogs/dialog-
 
 @Component({
   selector: 'app-board',
-  imports: [RouterLink, DragDropModule, MatButtonModule, MatRippleModule],
+  imports: [
+    RouterLink,
+    DragDropModule,
+    MatButtonModule,
+    MatButtonToggleModule,
+    MatRippleModule,
+    MatTooltipModule,
+  ],
   templateUrl: './board.html',
   styleUrl: './board.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -32,15 +41,32 @@ export class Board {
   protected readonly statuses = STATUS_LIST;
   protected readonly relTime = formatRelativeTime;
 
+  protected readonly assigneeFilter = signal<'all' | 'ai' | 'human'>('all');
+
   protected readonly archivedCount = computed(
     () => this.store.tickets().filter((t) => isTicketArchived(t)).length
   );
 
+  private readonly activeTickets = computed(() =>
+    this.store.tickets().filter((t) => !isTicketArchived(t))
+  );
+
+  protected readonly filterCounts = computed(() => {
+    const active = this.activeTickets();
+    const human = active.filter((t) => t.needsHuman).length;
+    return { all: active.length, ai: active.length - human, human };
+  });
+
   protected readonly columns = computed(() => {
-    const active = this.store.tickets().filter((t) => !isTicketArchived(t));
+    const mode = this.assigneeFilter();
+    const visible = this.activeTickets().filter((t) => {
+      if (mode === 'human') return t.needsHuman;
+      if (mode === 'ai') return !t.needsHuman;
+      return true;
+    });
     return this.statuses.map((meta) => ({
       meta,
-      tickets: active.filter((t) => t.status === meta.key),
+      tickets: visible.filter((t) => t.status === meta.key),
     }));
   });
 

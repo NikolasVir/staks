@@ -182,6 +182,7 @@ export class WorkspaceStore {
     title: string;
     status: TicketStatus;
     description: string;
+    needsHuman?: boolean;
   }): Promise<Ticket> {
     const created = await firstValueFrom(this.http.post<Ticket>('/api/tickets', input));
     this._tickets.update((list) => [created, ...list]);
@@ -250,7 +251,7 @@ export class WorkspaceStore {
 
   async updateTicket(
     id: string,
-    patch: { title?: string; description?: string }
+    patch: { title?: string; description?: string; needsHuman?: boolean }
   ): Promise<Ticket> {
     const updated = await firstValueFrom(
       this.http.patch<Ticket>(`/api/tickets/${encodeURIComponent(id)}`, patch)

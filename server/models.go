@@ -15,6 +15,7 @@ type Ticket struct {
 	Status      string          `json:"status"`
 	Position    int             `json:"position"`
 	Description string          `json:"description"`
+	NeedsHuman  bool            `json:"needsHuman"`
 	Author      string          `json:"author"`
 	UpdatedAt   string          `json:"updatedAt"`
 	CompletedAt *string         `json:"completedAt"`
@@ -26,6 +27,7 @@ type TicketSummary struct {
 	Title        string  `json:"title"`
 	Status       string  `json:"status"`
 	Position     int     `json:"position"`
+	NeedsHuman   bool    `json:"needsHuman"`
 	Author       string  `json:"author"`
 	UpdatedAt    string  `json:"updatedAt"`
 	CompletedAt  *string `json:"completedAt"`
@@ -86,6 +88,7 @@ type createTicketReq struct {
 	Title       string `json:"title"`
 	Status      string `json:"status"`
 	Description string `json:"description"`
+	NeedsHuman  bool   `json:"needsHuman"`
 }
 
 type patchTicketReq struct {
@@ -93,6 +96,7 @@ type patchTicketReq struct {
 	Status      *string `json:"status"`
 	Position    *int    `json:"position"`
 	Description *string `json:"description"`
+	NeedsHuman  *bool   `json:"needsHuman"`
 }
 
 type createCommentReq struct {

@@ -102,6 +102,18 @@
                   </mat-button-toggle>
                 }
               </mat-button-toggle-group>
+              <button
+                type="button"
+                class="human-toggle"
+                [class.is-active]="t.needsHuman"
+                [attr.aria-pressed]="t.needsHuman"
+                matRipple
+                matTooltip="Requires physical or human-only action"
+                (click)="toggleNeedsHuman()"
+              >
+                <span class="material-symbols-rounded" aria-hidden="true">person</span>
+                Needs human
+              </button>
               @if (isArchived()) {
                 <span class="archived-pill mono">Archived · 7d+</span>
               }

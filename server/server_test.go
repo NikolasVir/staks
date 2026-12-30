@@ -320,3 +320,62 @@ func TestDoneRetentionAndArchive(t *testing.T) {
 		t.Fatalf("expected nil completedAt after reopening, got %v", *t1.CompletedAt)
 	}
 }
+
+func TestNeedsHumanFlagAndFilters(t *testing.T) {
+	h, cookie := newTestServer(t)
+
+	// Default needsHuman is false; explicit true is persisted
+	r1 := doReq(t, h, "POST", "/api/tickets", map[string]any{"title": "AI script task"}, cookie, "")
+	var t1 Ticket
+	_ = json.Unmarshal(r1.Body.Bytes(), &t1)
+	if t1.NeedsHuman {
+		t.Fatalf("expected default needsHuman=false")
+	}
+
+	r2 := doReq(t, h, "POST", "/api/tickets", map[string]any{"title": "Swap CMOS battery", "needsHuman": true}, cookie, "")
+	var t2 Ticket
+	_ = json.Unmarshal(r2.Body.Bytes(), &t2)
+	if !t2.NeedsHuman {
+		t.Fatalf("expected needsHuman=true on created ticket")
+	}
+
+	// REST filter
+	humanRec := doReq(t, h, "GET", "/api/tickets?needsHuman=true", nil, cookie, "")
+	var humanList []Ticket
+	_ = json.Unmarshal(humanRec.Body.Bytes(), &humanList)
+	if len(humanList) != 1 || humanList[0].ID != t2.ID {
+		t.Fatalf("expected only %s for needsHuman=true, got %+v", t2.ID, humanList)
+	}
+
+	aiRec := doReq(t, h, "GET", "/api/tickets?needsHuman=false", nil, cookie, "")
+	var aiList []Ticket
+	_ = json.Unmarshal(aiRec.Body.Bytes(), &aiList)
+	if len(aiList) != 1 || aiList[0].ID != t1.ID {
+		t.Fatalf("expected only %s for needsHuman=false, got %+v", t1.ID, aiList)
+	}
+
+	// PATCH toggle
+	patchRec := doReq(t, h, "PATCH", "/api/tickets/"+t1.ID, map[string]any{"needsHuman": true}, cookie, "")
+	_ = json.Unmarshal(patchRec.Body.Bytes(), &t1)
+	if !t1.NeedsHuman {
+		t.Fatalf("expected needsHuman=true after PATCH")
+	}
+
+	// MCP list_board filter
+	keyRec := doReq(t, h, "POST", "/api/keys", map[string]any{"name": "mcp-bot"}, cookie, "")
+	var key APIKeyCreated
+	_ = json.Unmarshal(keyRec.Body.Bytes(), &key)
+
+	mcpRec := doReq(t, h, "POST", "/mcp", map[string]any{
+		"jsonrpc": "2.0",
+		"id":      10,
+		"method":  "tools/call",
+		"params": map[string]any{
+			"name":      "list_board",
+			"arguments": map[string]any{"needsHuman": false},
+		},
+	}, nil, key.Key)
+	if mcpRec.Code != http.StatusOK || !bytes.Contains(mcpRec.Body.Bytes(), []byte(`"text":"[]"`)) {
+		t.Fatalf("expected empty AI-ready list via MCP, got %s", mcpRec.Body.String())
+	}
+}

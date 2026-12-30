@@ -38,7 +38,7 @@ type mcpToolDef struct {
 var mcpTools = []mcpToolDef{
 	{
 		Name:        "list_board",
-		Description: "List Kanban board tickets as compact summaries (id, title, status, author, completedAt, commentCount). By default excludes Done tickets older than 7 days; pass includeArchived=true for full history.",
+		Description: "List Kanban board tickets as compact summaries (id, title, status, needsHuman, author, completedAt, commentCount). By default excludes Done tickets older than 7 days; pass includeArchived=true for full history.",
 		InputSchema: map[string]any{
 			"type": "object",
 			"properties": map[string]any{
@@ -46,6 +46,10 @@ var mcpTools = []mcpToolDef{
 					"type":        "string",
 					"enum":        []string{"backlog", "in_progress", "blocked", "done"},
 					"description": "Optional column filter.",
+				},
+				"needsHuman": map[string]any{
+					"type":        "boolean",
+					"description": "Optional filter: true for tickets requiring human action, false for AI-ready tickets.",
 				},
 				"includeArchived": map[string]any{
 					"type":        "boolean",
@@ -75,12 +79,13 @@ var mcpTools = []mcpToolDef{
 				"title":       map[string]any{"type": "string"},
 				"status":      map[string]any{"type": "string", "enum": []string{"backlog", "in_progress", "blocked", "done"}},
 				"description": map[string]any{"type": "string"},
+				"needsHuman":  map[string]any{"type": "boolean", "description": "Set true when physical action, purchase, or human-only UI interaction is required."},
 			},
 		},
 	},
 	{
 		Name:        "update_ticket",
-		Description: "Update a ticket's title, status column, position, or description.",
+		Description: "Update a ticket's title, status column, position, description, or needsHuman flag.",
 		InputSchema: map[string]any{
 			"type":     "object",
 			"required": []string{"id"},
@@ -90,6 +95,7 @@ var mcpTools = []mcpToolDef{
 				"status":      map[string]any{"type": "string", "enum": []string{"backlog", "in_progress", "blocked", "done"}},
 				"position":    map[string]any{"type": "integer"},
 				"description": map[string]any{"type": "string"},
+				"needsHuman":  map[string]any{"type": "boolean"},
 			},
 		},
 	},
@@ -234,12 +240,13 @@ func (s *Server) dispatchMCPTool(ctx context.Context, name string, rawArgs json.
 	case "list_board":
 		var a struct {
 			Status          string `json:"status"`
+			NeedsHuman      *bool  `json:"needsHuman"`
 			IncludeArchived bool   `json:"includeArchived"`
 		}
 		if err := json.Unmarshal(rawArgs, &a); err != nil {
 			return nil, err
 		}
-		return s.listTicketSummaries(ctx, a.Status, !a.IncludeArchived)
+		return s.listTicketSummaries(ctx, a.Status, !a.IncludeArchived, a.NeedsHuman)
 
 	case "get_ticket":
 		var a struct {
@@ -264,6 +271,7 @@ func (s *Server) dispatchMCPTool(ctx context.Context, name string, rawArgs json.
 			Status      *string `json:"status"`
 			Position    *int    `json:"position"`
 			Description *string `json:"description"`
+			NeedsHuman  *bool   `json:"needsHuman"`
 		}
 		if err := json.Unmarshal(rawArgs, &a); err != nil {
 			return nil, err
@@ -273,6 +281,7 @@ func (s *Server) dispatchMCPTool(ctx context.Context, name string, rawArgs json.
 			Status:      a.Status,
 			Position:    a.Position,
 			Description: a.Description,
+			NeedsHuman:  a.NeedsHuman,
 		}, actor)
 
 	case "add_comment":

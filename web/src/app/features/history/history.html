@@ -48,6 +48,12 @@
 
         <span class="row-main">
           <span class="row-title">{{ t.title }}</span>
+          @if (t.needsHuman) {
+            <span class="human-badge">
+              <span class="material-symbols-rounded" aria-hidden="true">person</span>
+              Human
+            </span>
+          }
           @if (isArchived(t)) {
             <span class="archived-badge mono">Archived</span>
           }

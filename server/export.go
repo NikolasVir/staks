@@ -17,7 +17,7 @@ func (s *Server) handleExport(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "failed to load wiki pages for export")
 		return
 	}
-	tickets, err := s.listTickets(ctx, "", false)
+	tickets, err := s.listTickets(ctx, "", false, nil)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to load tickets for export")
 		return
@@ -53,8 +53,8 @@ func (s *Server) handleExport(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		var body strings.Builder
-		fmt.Fprintf(&body, "---\nid: %s\ntitle: %q\nstatus: %s\nauthor: %s\nupdatedAt: %s\n---\n\n# %s — %s\n\n%s\n",
-			t.ID, t.Title, t.Status, t.Author, t.UpdatedAt, t.ID, t.Title, t.Description)
+		fmt.Fprintf(&body, "---\nid: %s\ntitle: %q\nstatus: %s\nneedsHuman: %t\nauthor: %s\nupdatedAt: %s\n---\n\n# %s — %s\n\n%s\n",
+			t.ID, t.Title, t.Status, t.NeedsHuman, t.Author, t.UpdatedAt, t.ID, t.Title, t.Description)
 		if len(t.Comments) > 0 {
 			body.WriteString("\n## Activity\n")
 			for _, c := range t.Comments {

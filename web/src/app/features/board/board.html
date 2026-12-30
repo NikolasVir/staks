@@ -1,6 +1,33 @@
 <section class="board-page" aria-label="Kanban board">
   <div class="board-bar">
-    <h1 class="board-title">Board</h1>
+    <div class="board-bar-left">
+      <h1 class="board-title">Board</h1>
+      <mat-button-toggle-group
+        class="board-filter"
+        [value]="assigneeFilter()"
+        (change)="assigneeFilter.set($event.value)"
+        aria-label="Filter tickets by human requirement"
+        hideSingleSelectionIndicator
+      >
+        <mat-button-toggle value="all">
+          <span class="filter-label">
+            All <span class="filter-count mono">{{ filterCounts().all }}</span>
+          </span>
+        </mat-button-toggle>
+        <mat-button-toggle value="ai">
+          <span class="filter-label">
+            AI-ready <span class="filter-count mono">{{ filterCounts().ai }}</span>
+          </span>
+        </mat-button-toggle>
+        <mat-button-toggle value="human" class="human-filter-toggle">
+          <span class="filter-label">
+            <span class="material-symbols-rounded filter-icon" aria-hidden="true">person</span>
+            Needs human <span class="filter-count mono">{{ filterCounts().human }}</span>
+          </span>
+        </mat-button-toggle>
+      </mat-button-toggle-group>
+    </div>
+
     <div class="board-actions">
       <a mat-button routerLink="/history" class="history-btn">
         <span class="material-symbols-rounded btn-icon">history</span>
@@ -53,14 +80,24 @@
               (keydown.enter)="openTicket(ticket.id)"
             >
               <div class="card-top mono">
-                <span>{{ ticket.id }}</span>
-                <span>{{ ticket.author }} · {{ relTime(ticket.updatedAt) }}</span>
+                <span class="card-id-group">
+                  <span>{{ ticket.id }}</span>
+                  @if (ticket.needsHuman) {
+                    <span class="human-badge" matTooltip="Needs human">
+                      <span class="material-symbols-rounded" aria-hidden="true">person</span>
+                      Human
+                    </span>
+                  }
+                </span>
+                <span class="card-meta">{{ ticket.author }} · {{ relTime(ticket.updatedAt) }}</span>
               </div>
               <div class="card-title">{{ ticket.title }}</div>
               <div class="card-excerpt">{{ excerpt(ticket.description) }}</div>
             </article>
           } @empty {
-            <div class="col-empty">Drop a ticket here</div>
+            <div class="col-empty">
+              {{ assigneeFilter() === 'all' ? 'Drop a ticket here' : 'No matching tickets' }}
+            </div>
           }
         </div>
       </section>

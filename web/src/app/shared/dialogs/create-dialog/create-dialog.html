@@ -87,6 +87,23 @@
           }
         </mat-button-toggle-group>
       </div>
+
+      <div class="flag-row">
+        <div class="flag-copy">
+          <strong>Needs human</strong>
+          <span>Flag hardware swaps, purchases, or actions AI cannot run alone</span>
+        </div>
+        <button
+          type="button"
+          class="human-toggle"
+          [class.is-active]="form.controls.needsHuman.value"
+          [attr.aria-pressed]="form.controls.needsHuman.value"
+          (click)="toggleNeedsHuman()"
+        >
+          <span class="material-symbols-rounded" aria-hidden="true">person</span>
+          {{ form.controls.needsHuman.value ? 'On' : 'Off' }}
+        </button>
+      </div>
     }
 
     <div class="m3-field-group">

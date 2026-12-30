@@ -61,6 +61,11 @@ html {
   --st-progress: #81c995;
   --st-blocked: #fdd663;
   --st-done: #8ab4f8;
+
+  // Distinct warm peach accent for Needs Human flag
+  --human-fg: #f4b896;
+  --human-bg: rgba(244, 184, 150, 0.13);
+  --human-border: rgba(244, 184, 150, 0.34);
 }
 
 *,
@@ -101,6 +106,64 @@ body {
 .mono {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
+}
+
+.human-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 20px;
+  padding: 0 7px 0 5px;
+  border-radius: 999px;
+  background: var(--human-bg);
+  border: 1px solid var(--human-border);
+  color: var(--human-fg);
+  font-family: Roboto, 'Segoe UI', system-ui, sans-serif;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+
+  .material-symbols-rounded {
+    font-size: 13.5px;
+  }
+}
+
+.human-toggle {
+  height: 36px;
+  padding: 0 13px 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  background: var(--mat-sys-surface-container);
+  color: var(--mat-sys-on-surface-variant);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease;
+
+  .material-symbols-rounded {
+    font-size: 17px;
+  }
+
+  &:hover {
+    background: var(--mat-sys-surface-container-high);
+    color: var(--mat-sys-on-surface);
+  }
+
+  &.is-active {
+    background: var(--human-bg);
+    border-color: var(--human-border);
+    color: var(--human-fg);
+  }
 }
 
 mat-button-toggle-group {

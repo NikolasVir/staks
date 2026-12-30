@@ -54,6 +54,7 @@ export class CreateDialog {
     categoryPath: [this.defaultCategory],
     title: ['', [Validators.required]],
     status: ['backlog' as TicketStatus],
+    needsHuman: [false],
     body: [''],
   });
 
@@ -92,6 +93,11 @@ export class CreateDialog {
     return exists ? null : normalized;
   });
 
+  protected toggleNeedsHuman(): void {
+    const ctrl = this.form.controls.needsHuman;
+    ctrl.setValue(!ctrl.value);
+  }
+
   protected async submit(): Promise<void> {
     this.submitted.set(true);
     if (this.form.invalid || this.submitting()) {
@@ -108,6 +114,7 @@ export class CreateDialog {
           title,
           status: v.status,
           description: v.body,
+          needsHuman: v.needsHuman,
         });
         this.snackBar.open(`Created ${ticket.id}`, undefined, { duration: 2200 });
         this.dialogRef.close({ kind: 'ticket', id: ticket.id });

@@ -15,6 +15,33 @@
   flex-wrap: wrap;
 }
 
+.board-bar-left {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+
+.filter-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.filter-icon {
+  font-size: 16px;
+}
+
+.filter-count {
+  font-size: 11.5px;
+  opacity: 0.78;
+}
+
+.human-filter-toggle.mat-button-toggle-checked {
+  --mat-button-toggle-selected-state-background-color: var(--human-bg);
+  --mat-button-toggle-selected-state-text-color: var(--human-fg);
+}
+
 .board-actions {
   display: inline-flex;
   align-items: center;
@@ -146,8 +173,23 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  min-height: 20px;
   font-size: 12px;
   color: var(--mat-sys-on-surface-variant);
+}
+
+.card-id-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex: none;
+}
+
+.card-meta {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .card-title {
