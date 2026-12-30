@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.0](https://github.com/NikolasVir/staks/compare/v1.0.1...v1.1.0) (2026-12-30)
+
+
+### Features
+
+* **web:** add ticket refs and wiki copy link ([8e98bb5](https://github.com/NikolasVir/staks/commit/8e98bb5ab065603ce8d8e4c628cc72db0dc41f87))
+
 ## [1.0.1](https://github.com/NikolasVir/staks/compare/v1.0.0...v1.0.1) (2026-12-29)
 
 
