@@ -378,4 +378,17 @@ func TestNeedsHumanFlagAndFilters(t *testing.T) {
 	if mcpRec.Code != http.StatusOK || !bytes.Contains(mcpRec.Body.Bytes(), []byte(`"text":"[]"`)) {
 		t.Fatalf("expected empty AI-ready list via MCP, got %s", mcpRec.Body.String())
 	}
+
+	// Same-column position-only reorder preserves author and updatedAt
+	r3 := doReq(t, h, "POST", "/api/tickets", map[string]any{"title": "Created by bot", "status": "backlog"}, nil, key.Key)
+	var t3 Ticket
+	_ = json.Unmarshal(r3.Body.Bytes(), &t3)
+	origAuthor, origUpdated := t3.Author, t3.UpdatedAt
+
+	reorderRec := doReq(t, h, "PATCH", "/api/tickets/"+t3.ID, map[string]any{"status": "backlog", "position": 1}, cookie, "")
+	var reordered Ticket
+	_ = json.Unmarshal(reorderRec.Body.Bytes(), &reordered)
+	if reordered.Author != origAuthor || reordered.UpdatedAt != origUpdated {
+		t.Fatalf("expected reorder to preserve author/updatedAt (%s, %s), got (%s, %s)", origAuthor, origUpdated, reordered.Author, reordered.UpdatedAt)
+	}
 }

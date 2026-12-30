@@ -250,7 +250,10 @@ func (s *Server) patchTicket(ctx context.Context, id string, req patchTicketReq,
 		return Ticket{}, err
 	}
 
+	prevTitle := ticket.Title
+	prevDesc := ticket.Description
 	prevStatus := ticket.Status
+	prevNeedsHuman := ticket.NeedsHuman
 	if req.Title != nil {
 		t := strings.TrimSpace(*req.Title)
 		if t == "" {
@@ -279,6 +282,11 @@ func (s *Server) patchTicket(ctx context.Context, id string, req patchTicketReq,
 		ticket.CompletedAt = nil
 	}
 
+	meaningfulChange := ticket.Title != prevTitle ||
+		ticket.Description != prevDesc ||
+		ticket.Status != prevStatus ||
+		ticket.NeedsHuman != prevNeedsHuman
+
 	reposition := req.Position != nil || ticket.Status != prevStatus
 	targetPos := ticket.Position
 	if req.Position != nil {
@@ -287,24 +295,26 @@ func (s *Server) patchTicket(ctx context.Context, id string, req patchTicketReq,
 		targetPos = 0
 	}
 
-	ticket.Author = actor
-	ticket.UpdatedAt = now
-	_, err = tx.ExecContext(
-		ctx,
-		`UPDATE tickets
-		 SET title = ?, status = ?, description = ?, needs_human = ?, author = ?, updated_at = ?, completed_at = ?
-		 WHERE id = ?`,
-		ticket.Title,
-		ticket.Status,
-		ticket.Description,
-		boolToInt(ticket.NeedsHuman),
-		ticket.Author,
-		ticket.UpdatedAt,
-		nullableString(ticket.CompletedAt),
-		ticket.ID,
-	)
-	if err != nil {
-		return Ticket{}, err
+	if meaningfulChange {
+		ticket.Author = actor
+		ticket.UpdatedAt = now
+		_, err = tx.ExecContext(
+			ctx,
+			`UPDATE tickets
+			 SET title = ?, status = ?, description = ?, needs_human = ?, author = ?, updated_at = ?, completed_at = ?
+			 WHERE id = ?`,
+			ticket.Title,
+			ticket.Status,
+			ticket.Description,
+			boolToInt(ticket.NeedsHuman),
+			ticket.Author,
+			ticket.UpdatedAt,
+			nullableString(ticket.CompletedAt),
+			ticket.ID,
+		)
+		if err != nil {
+			return Ticket{}, err
+		}
 	}
 
 	if reposition {
