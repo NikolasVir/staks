@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.3.0](https://github.com/NikolasVir/staks/compare/v1.2.0...v1.3.0) (2026-12-30)
+
+
+### Features
+
+* add needs-human flag and board filter ([ed5e54f](https://github.com/NikolasVir/staks/commit/ed5e54f7952beb62d35c21968104ed0b23bbc6ae))
+
+
+### Bug Fixes
+
+* **server:** preserve timestamp on card reorder ([ed2dfb4](https://github.com/NikolasVir/staks/commit/ed2dfb4688eaaa79a79ac0ef092eaa9837703329))
+
 ## [1.2.0](https://github.com/NikolasVir/staks/compare/v1.1.0...v1.2.0) (2026-12-30)
 
 
