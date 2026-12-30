@@ -15,7 +15,7 @@
   border-radius: 999px;
 
   &:hover,
-  &:focus-within {
+  &:has(:focus-visible) {
     .folder-add-btn {
       opacity: 1;
     }

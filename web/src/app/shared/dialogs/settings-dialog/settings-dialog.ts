@@ -45,13 +45,10 @@ export class SettingsDialog implements OnInit {
 
   private async loadVersion(): Promise<void> {
     try {
-      const h = await firstValueFrom(
-        this.http.get<{ version?: string; commit?: string }>('/api/health')
-      );
+      const h = await firstValueFrom(this.http.get<{ version?: string }>('/api/health'));
       if (h.version) {
         const ver = h.version === 'dev' ? 'dev' : `v${h.version.replace(/^v/, '')}`;
-        const commit = h.commit && h.commit !== 'none' ? ` · ${h.commit}` : '';
-        this.versionLabel.set(`${ver}${commit}`);
+        this.versionLabel.set(ver);
       }
     } catch {
       // ignore non-critical version readout failure
