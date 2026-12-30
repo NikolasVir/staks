@@ -129,12 +129,20 @@ export class Wiki {
   protected readonly rendered = computed(() => {
     const page = this.activePage();
     return page
-      ? renderMarkdown(page.content, (slug) => this.store.getWiki(slug)?.title)
+      ? renderMarkdown(
+          page.content,
+          (slug) => this.store.getWiki(slug)?.title,
+          (id) => this.store.getTicket(id)?.title
+        )
       : { html: '', headings: [] };
   });
 
   protected readonly previewRendered = computed(() =>
-    renderMarkdown(this.draftContent(), (slug) => this.store.getWiki(slug)?.title)
+    renderMarkdown(
+      this.draftContent(),
+      (slug) => this.store.getWiki(slug)?.title,
+      (id) => this.store.getTicket(id)?.title
+    )
   );
 
   protected readonly linkedTickets = computed(() => {
@@ -275,6 +283,18 @@ export class Wiki {
     }
   }
 
+  protected async copyPermalink(): Promise<void> {
+    const page = this.activePage();
+    if (!page) return;
+    const url = `${window.location.origin}/wiki/${encodeURIComponent(page.id)}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      this.snackBar.open(`Copied link to ${page.title}`, undefined, { duration: 2200 });
+    } catch {
+      this.snackBar.open('Clipboard unavailable', undefined, { duration: 2200 });
+    }
+  }
+
   protected async copyMarkdown(): Promise<void> {
     const page = this.activePage();
     if (!page) return;
@@ -311,6 +331,15 @@ export class Wiki {
       event.preventDefault();
       const href = wikiLink.getAttribute('href');
       if (href) this.router.navigateByUrl(href);
+      return;
+    }
+
+    const ticketLink = target?.closest<HTMLAnchorElement>('a.ticket-ref');
+    if (ticketLink) {
+      event.preventDefault();
+      const href = ticketLink.getAttribute('href') ?? '';
+      const ticketId = decodeURIComponent(href.replace(/^\/tickets\//, ''));
+      if (ticketId) this.openTicket(ticketId);
       return;
     }
 

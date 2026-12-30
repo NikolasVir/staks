@@ -52,6 +52,15 @@
                 </button>
               } @else {
                 <button
+                  mat-icon-button
+                  type="button"
+                  matTooltip="Copy permalink"
+                  aria-label="Copy permalink"
+                  (click)="copyPermalink()"
+                >
+                  <span class="material-symbols-rounded">link</span>
+                </button>
+                <button
                   matButton="tonal"
                   type="button"
                   matTooltip="Edit page (E)"

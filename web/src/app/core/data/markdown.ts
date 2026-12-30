@@ -35,26 +35,49 @@ export function formatRelativeTime(iso: string): string {
   return new Date(ts).toISOString().slice(0, 10);
 }
 
-const WIKI_LINK_RE = /\[\[([a-z0-9-]+)\]\]/gi;
+const REF_LINK_RE = /\[\[([a-z0-9-]+)\]\]/gi;
+const TICKET_ID_RE = /^stk-\d+$/i;
+const TICKET_MENTION_RE = /(?<![a-z0-9-])(stk-\d+)(?![0-9])/gi;
+
+export function isTicketRef(ref: string): boolean {
+  return TICKET_ID_RE.test(ref);
+}
 
 export function extractWikiRefs(text: string): string[] {
   const refs = new Set<string>();
-  for (const match of text.matchAll(WIKI_LINK_RE)) {
-    refs.add(match[1].toLowerCase());
+  for (const match of text.matchAll(REF_LINK_RE)) {
+    if (!isTicketRef(match[1])) {
+      refs.add(match[1].toLowerCase());
+    }
+  }
+  return Array.from(refs);
+}
+
+export function extractTicketRefs(text: string): string[] {
+  const refs = new Set<string>();
+  for (const match of text.matchAll(TICKET_MENTION_RE)) {
+    refs.add(match[1].toUpperCase());
   }
   return Array.from(refs);
 }
 
 export function renderMarkdown(
   markdown: string,
-  resolveWikiTitle?: (slug: string) => string | undefined
+  resolveWikiTitle?: (slug: string) => string | undefined,
+  resolveTicketTitle?: (id: string) => string | undefined
 ): { html: string; headings: WikiHeading[] } {
   const headings: WikiHeading[] = [];
   const renderer = new Renderer();
 
-  const expandWikiLinks = (text: string): string =>
-    text.replace(WIKI_LINK_RE, (_, rawSlug: string) => {
-      const slug = rawSlug.toLowerCase();
+  const expandRefs = (text: string): string =>
+    text.replace(REF_LINK_RE, (_, raw: string) => {
+      if (isTicketRef(raw)) {
+        const ticketId = raw.toUpperCase();
+        const title = resolveTicketTitle?.(ticketId);
+        const titleAttr = title ? ` title="${escapeHtml(`${ticketId} — ${title}`)}"` : '';
+        return `<a href="/tickets/${encodeURIComponent(ticketId)}" class="ticket-ref"${titleAttr}>${escapeHtml(ticketId)}</a>`;
+      }
+      const slug = raw.toLowerCase();
       const label = resolveWikiTitle?.(slug) ?? slug;
       return `<a href="/wiki/${encodeURIComponent(slug)}" class="wiki-ref">${escapeHtml(label)}</a>`;
     });
@@ -63,7 +86,7 @@ export function renderMarkdown(
     if ('tokens' in token && token.tokens) {
       return this.parser.parseInline(token.tokens);
     }
-    return expandWikiLinks(token.text);
+    return expandRefs(token.text);
   };
 
   renderer.heading = function ({ tokens, depth }) {

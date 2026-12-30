@@ -15,7 +15,7 @@ import { MatRippleModule } from '@angular/material/core';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { WorkspaceStore } from '../../core/data/workspace-store';
-import { formatRelativeTime } from '../../core/data/markdown';
+import { formatRelativeTime, isTicketRef } from '../../core/data/markdown';
 import {
   isTicketArchived,
   STATUS_LIST,
@@ -89,6 +89,11 @@ export class Board implements OnDestroy {
       const returnTo =
         (history.state as { returnTo?: string } | null)?.returnTo || '/board';
 
+      if (this.activeDialogRef) {
+        this.activeDialogRef.close({ skipNavigate: true });
+        this.activeDialogRef = null;
+      }
+
       this.openedTicketId = id;
       const ref = this.dialog.open(TicketDialog, {
         panelClass: 'staks-dialog-panel',
@@ -101,12 +106,16 @@ export class Board implements OnDestroy {
       ref.afterClosed().subscribe((result) => {
         if (this.activeDialogRef === ref) {
           this.activeDialogRef = null;
+          this.openedTicketId = null;
         }
-        this.openedTicketId = null;
 
         if (result?.skipNavigate) return;
         if (result?.navigateWikiId) {
           void this.router.navigate(['/wiki', result.navigateWikiId]);
+        } else if (result?.navigateTicketId) {
+          void this.router.navigate(['/tickets', result.navigateTicketId], {
+            state: { returnTo },
+          });
         } else {
           void this.router.navigateByUrl(returnTo);
         }
@@ -123,9 +132,10 @@ export class Board implements OnDestroy {
 
   protected excerpt(md: string): string {
     return md
-      .replace(
-        /\[\[([a-z0-9-]+)\]\]/gi,
-        (_, slug: string) => this.store.getWiki(slug.toLowerCase())?.title ?? slug
+      .replace(/\[\[([a-z0-9-]+)\]\]/gi, (_, raw: string) =>
+        isTicketRef(raw)
+          ? raw.toUpperCase()
+          : (this.store.getWiki(raw.toLowerCase())?.title ?? raw)
       )
       .replace(/[*`#>-]/g, '')
       .replace(/\s+/g, ' ')

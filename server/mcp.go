@@ -67,7 +67,7 @@ var mcpTools = []mcpToolDef{
 	},
 	{
 		Name:        "create_ticket",
-		Description: "Create a new Kanban ticket. Use [[wiki-slug]] in description to link wiki pages.",
+		Description: "Create a new Kanban ticket. Use [[wiki-slug]] or [[STK-N]] in description to link wiki pages and tickets.",
 		InputSchema: map[string]any{
 			"type":     "object",
 			"required": []string{"title"},
@@ -123,7 +123,7 @@ var mcpTools = []mcpToolDef{
 	},
 	{
 		Name:        "upsert_wiki",
-		Description: "Create a new wiki page, or update an existing page if slug already exists.",
+		Description: "Create a new wiki page, or update an existing page if slug already exists. Use [[wiki-slug]] or [[STK-N]] for internal links.",
 		InputSchema: map[string]any{
 			"type":     "object",
 			"required": []string{"title", "content"},

@@ -59,7 +59,13 @@ export class TicketDialog {
 
   protected readonly renderedDesc = computed(() => {
     const t = this.ticket();
-    return t ? renderMarkdown(t.description, (slug) => this.store.getWiki(slug)?.title).html : '';
+    return t
+      ? renderMarkdown(
+          t.description,
+          (slug) => this.store.getWiki(slug)?.title,
+          (id) => this.store.getTicket(id)?.title
+        ).html
+      : '';
   });
 
   protected readonly editForm = this.fb.nonNullable.group({
@@ -72,7 +78,11 @@ export class TicketDialog {
   });
 
   protected renderCommentHtml(body: string): string {
-    return renderMarkdown(body, (slug) => this.store.getWiki(slug)?.title).html;
+    return renderMarkdown(
+      body,
+      (slug) => this.store.getWiki(slug)?.title,
+      (id) => this.store.getTicket(id)?.title
+    ).html;
   }
 
   protected async copyPermalink(): Promise<void> {
@@ -167,15 +177,32 @@ export class TicketDialog {
   }
 
   protected onProseClick(event: MouseEvent): void {
-    const link = (event.target as HTMLElement | null)?.closest<HTMLAnchorElement>('a.wiki-ref');
-    if (!link) return;
-    event.preventDefault();
-    const href = link.getAttribute('href') ?? '';
-    const slug = href.replace(/^\/wiki\//, '');
-    if (slug) this.jumpToWiki(slug);
+    const target = event.target as HTMLElement | null;
+    const wikiLink = target?.closest<HTMLAnchorElement>('a.wiki-ref');
+    if (wikiLink) {
+      event.preventDefault();
+      const href = wikiLink.getAttribute('href') ?? '';
+      const slug = decodeURIComponent(href.replace(/^\/wiki\//, ''));
+      if (slug) this.jumpToWiki(slug);
+      return;
+    }
+
+    const ticketLink = target?.closest<HTMLAnchorElement>('a.ticket-ref');
+    if (ticketLink) {
+      event.preventDefault();
+      const href = ticketLink.getAttribute('href') ?? '';
+      const ticketId = decodeURIComponent(href.replace(/^\/tickets\//, ''));
+      if (ticketId && ticketId !== this.ticket()?.id) {
+        this.jumpToTicket(ticketId);
+      }
+    }
   }
 
   protected jumpToWiki(wikiId: string): void {
     this.dialogRef.close({ navigateWikiId: wikiId });
+  }
+
+  protected jumpToTicket(ticketId: string): void {
+    this.dialogRef.close({ navigateTicketId: ticketId });
   }
 }

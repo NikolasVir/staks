@@ -9,7 +9,7 @@ import {
   WikiPage,
   WikiTreeFolder,
 } from '../models/workspace.model';
-import { extractWikiRefs } from './markdown';
+import { extractTicketRefs, extractWikiRefs } from './markdown';
 
 @Injectable({
   providedIn: 'root',
@@ -145,9 +145,10 @@ export class WorkspaceStore {
 
   ticketsForWiki(wikiId: string): Ticket[] {
     const pageContent = this.getWiki(wikiId)?.content ?? '';
+    const pageTicketRefs = extractTicketRefs(pageContent);
     return this._tickets().filter((t) => {
       const ticketBlob = [t.description, ...t.comments.map((c) => c.body)].join('\n');
-      return extractWikiRefs(ticketBlob).includes(wikiId) || pageContent.includes(t.id);
+      return extractWikiRefs(ticketBlob).includes(wikiId) || pageTicketRefs.includes(t.id);
     });
   }
 
