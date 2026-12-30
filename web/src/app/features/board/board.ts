@@ -1,18 +1,9 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  effect,
-  inject,
-  OnDestroy,
-} from '@angular/core';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { map } from 'rxjs';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
 import { CdkDragDrop, DragDropModule } from '@angular/cdk/drag-drop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatRippleModule } from '@angular/material/core';
-import { MatDialog, MatDialogRef } from '@angular/material/dialog';
+import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { WorkspaceStore } from '../../core/data/workspace-store';
 import { formatRelativeTime, isTicketRef } from '../../core/data/markdown';
@@ -23,8 +14,7 @@ import {
   Ticket,
   TicketStatus,
 } from '../../core/models/workspace.model';
-import { openCreateDialog, openTicketDialog } from '../../shared/dialogs/dialog-helpers';
-import { TicketDialog } from '../../shared/dialogs/ticket-dialog/ticket-dialog';
+import { navigateToTicket, openCreateDialog } from '../../shared/dialogs/dialog-helpers';
 
 @Component({
   selector: 'app-board',
@@ -33,23 +23,14 @@ import { TicketDialog } from '../../shared/dialogs/ticket-dialog/ticket-dialog';
   styleUrl: './board.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class Board implements OnDestroy {
+export class Board {
   protected readonly store = inject(WorkspaceStore);
   private readonly dialog = inject(MatDialog);
-  private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly snackBar = inject(MatSnackBar);
 
   protected readonly statuses = STATUS_LIST;
   protected readonly relTime = formatRelativeTime;
-
-  private readonly routeTicketId = toSignal(
-    this.route.paramMap.pipe(map((params) => params.get('id'))),
-    { initialValue: null }
-  );
-
-  private activeDialogRef: MatDialogRef<TicketDialog> | null = null;
-  private openedTicketId: string | null = null;
 
   protected readonly archivedCount = computed(
     () => this.store.tickets().filter((t) => isTicketArchived(t)).length
@@ -62,73 +43,6 @@ export class Board implements OnDestroy {
       tickets: active.filter((t) => t.status === meta.key),
     }));
   });
-
-  constructor() {
-    effect(() => {
-      const id = this.routeTicketId();
-      const loaded = this.store.loaded();
-
-      if (!id) {
-        if (this.activeDialogRef) {
-          this.openedTicketId = null;
-          this.activeDialogRef.close({ skipNavigate: true });
-          this.activeDialogRef = null;
-        }
-        return;
-      }
-
-      if (!loaded || this.openedTicketId === id) return;
-
-      const ticket = this.store.getTicket(id);
-      if (!ticket) {
-        this.snackBar.open(`Ticket ${id} not found`, undefined, { duration: 2500 });
-        void this.router.navigate(['/board'], { replaceUrl: true });
-        return;
-      }
-
-      const returnTo =
-        (history.state as { returnTo?: string } | null)?.returnTo || '/board';
-
-      if (this.activeDialogRef) {
-        this.activeDialogRef.close({ skipNavigate: true });
-        this.activeDialogRef = null;
-      }
-
-      this.openedTicketId = id;
-      const ref = this.dialog.open(TicketDialog, {
-        panelClass: 'staks-dialog-panel',
-        width: '680px',
-        maxWidth: '94vw',
-        data: { ticketId: id },
-      });
-      this.activeDialogRef = ref;
-
-      ref.afterClosed().subscribe((result) => {
-        if (this.activeDialogRef === ref) {
-          this.activeDialogRef = null;
-          this.openedTicketId = null;
-        }
-
-        if (result?.skipNavigate) return;
-        if (result?.navigateWikiId) {
-          void this.router.navigate(['/wiki', result.navigateWikiId]);
-        } else if (result?.navigateTicketId) {
-          void this.router.navigate(['/tickets', result.navigateTicketId], {
-            state: { returnTo },
-          });
-        } else {
-          void this.router.navigateByUrl(returnTo);
-        }
-      });
-    });
-  }
-
-  ngOnDestroy(): void {
-    if (this.activeDialogRef) {
-      this.activeDialogRef.close({ skipNavigate: true });
-      this.activeDialogRef = null;
-    }
-  }
 
   protected excerpt(md: string): string {
     return md
@@ -161,7 +75,7 @@ export class Board implements OnDestroy {
   }
 
   protected openTicket(ticketId: string): void {
-    openTicketDialog(this.dialog, this.router, ticketId);
+    navigateToTicket(this.router, ticketId);
   }
 
   protected openNewTicket(): void {

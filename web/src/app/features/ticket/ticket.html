@@ -1,0 +1,237 @@
+@if (ticket(); as t) {
+  <div class="ticket-layout">
+    <main class="ticket-main">
+      <div class="doc-container">
+        <header class="doc-header">
+          <div class="doc-header-top">
+            <div class="breadcrumb-group">
+              <button
+                type="button"
+                class="back-btn"
+                matRipple
+                (click)="goBack()"
+              >
+                <span class="material-symbols-rounded back-icon" aria-hidden="true">arrow_back</span>
+                {{ backLabel() }}
+              </button>
+              <span class="crumb-sep" aria-hidden="true">/</span>
+              <span class="ticket-key mono">{{ t.id }}</span>
+            </div>
+
+            <div class="doc-actions">
+              @if (isEditing()) {
+                <button mat-button type="button" [disabled]="saving()" (click)="cancelEdit()">
+                  Cancel
+                </button>
+                <button mat-flat-button type="button" [disabled]="saving()" (click)="saveEdit()">
+                  Save
+                </button>
+              } @else {
+                <button
+                  mat-icon-button
+                  type="button"
+                  matTooltip="Copy permalink"
+                  aria-label="Copy permalink"
+                  (click)="copyPermalink()"
+                >
+                  <span class="material-symbols-rounded">link</span>
+                </button>
+                <button
+                  matButton="tonal"
+                  type="button"
+                  matTooltip="Edit ticket (E)"
+                  (click)="enterEdit()"
+                >
+                  <span class="material-symbols-rounded btn-icon">edit</span>
+                  Edit
+                </button>
+                <button
+                  mat-icon-button
+                  type="button"
+                  [matMenuTriggerFor]="ticketMenu"
+                  aria-label="More ticket actions"
+                >
+                  <span class="material-symbols-rounded">more_vert</span>
+                </button>
+                <mat-menu #ticketMenu="matMenu">
+                  <button mat-menu-item type="button" (click)="copyMarkdown()">
+                    <span class="material-symbols-rounded menu-icon">content_copy</span>
+                    <span>Copy Markdown</span>
+                  </button>
+                  <mat-divider />
+                  <button mat-menu-item type="button" class="danger-item" (click)="deleteTicket()">
+                    <span class="material-symbols-rounded menu-icon danger-icon">delete</span>
+                    <span>Delete ticket</span>
+                  </button>
+                </mat-menu>
+              }
+            </div>
+          </div>
+
+          @if (!isEditing()) {
+            <h1 class="doc-title">{{ t.title }}</h1>
+          } @else {
+            <input
+              type="text"
+              class="m3-modern-input edit-title-input"
+              [ngModel]="draftTitle()"
+              (ngModelChange)="draftTitle.set($event)"
+              placeholder="Ticket title"
+              aria-label="Ticket title"
+            />
+          }
+
+          <div class="status-meta-row">
+            <div class="status-wrap">
+              <mat-button-toggle-group
+                [value]="t.status"
+                (change)="onStatusChange($event.value)"
+                aria-label="Ticket status"
+                hideSingleSelectionIndicator
+              >
+                @for (s of statuses; track s.key) {
+                  <mat-button-toggle [value]="s.key">
+                    <span class="toggle-dot-label">
+                      <span
+                        class="status-dot"
+                        [style.background-color]="s.colorVar"
+                        aria-hidden="true"
+                      ></span>
+                      {{ s.label }}
+                    </span>
+                  </mat-button-toggle>
+                }
+              </mat-button-toggle-group>
+              @if (isArchived()) {
+                <span class="archived-pill mono">Archived · 7d+</span>
+              }
+            </div>
+
+            <div class="doc-meta">
+              <span>
+                Updated {{ relTime(t.updatedAt) }} by
+                <strong class="mono">{{ t.author }}</strong>
+              </span>
+              <span class="sep" aria-hidden="true">·</span>
+              <span class="mono">[[{{ t.id }}]]</span>
+            </div>
+          </div>
+        </header>
+
+        @if (!isEditing()) {
+          @if (t.description.trim()) {
+            <article
+              #proseEl
+              class="wiki-prose"
+              [innerHTML]="renderedDesc()"
+              (click)="onProseClick($event)"
+            ></article>
+          } @else {
+            <p class="empty-desc">No description yet. Press <kbd class="mono">E</kbd> to add notes.</p>
+          }
+        } @else {
+          <mat-tab-group class="editor-tabs" animationDuration="220ms" dynamicHeight>
+            <mat-tab label="Write">
+              <div class="editor-surface">
+                <textarea
+                  class="md-editor mono"
+                  [ngModel]="draftDescription()"
+                  (ngModelChange)="draftDescription.set($event)"
+                  spellcheck="false"
+                  aria-label="Ticket Markdown source"
+                  placeholder="Notes, commands, or [[wiki-slug]] / [[STK-1]] references…"
+                ></textarea>
+                <div class="editor-footer mono">
+                  Ctrl+S to save · Esc to cancel · Link with [[slug]] or [[STK-1]]
+                </div>
+              </div>
+            </mat-tab>
+            <mat-tab label="Preview">
+              <div class="preview-surface">
+                <article
+                  #previewProseEl
+                  class="wiki-prose"
+                  [innerHTML]="previewRendered()"
+                  (click)="onProseClick($event)"
+                ></article>
+              </div>
+            </mat-tab>
+          </mat-tab-group>
+        }
+
+        @if (!isEditing() && referencedWikis().length > 0) {
+          <section class="linked-section" aria-label="Referenced pages">
+            <div class="section-heading">Referenced pages</div>
+            <div class="linked-list">
+              @for (wiki of referencedWikis(); track wiki.id) {
+                <button
+                  type="button"
+                  class="linked-row"
+                  matRipple
+                  (click)="openWiki(wiki.id)"
+                >
+                  <span class="material-symbols-rounded ref-icon" aria-hidden="true">menu_book</span>
+                  <span class="linked-title">{{ wiki.title }}</span>
+                  <span class="linked-slug mono">[[{{ wiki.id }}]]</span>
+                </button>
+              }
+            </div>
+          </section>
+        }
+      </div>
+    </main>
+
+    <aside class="comments-rail" aria-label="Comments">
+      <div class="rail-head">
+        <span class="rail-title">Comments</span>
+        <span class="rail-count mono">{{ t.comments.length }}</span>
+      </div>
+
+      <div #commentsFeedEl class="rail-feed">
+        @for (c of t.comments; track c.id) {
+          <div class="comment-card">
+            <div class="comment-head mono">
+              <span class="comment-author">{{ c.author }}</span>
+              <span>{{ relTime(c.createdAt) }}</span>
+            </div>
+            <div
+              class="comment-body wiki-prose"
+              [innerHTML]="renderCommentHtml(c.body)"
+              (click)="onProseClick($event)"
+            ></div>
+          </div>
+        } @empty {
+          <div class="empty-comments">No comments yet.</div>
+        }
+      </div>
+
+      <form class="rail-composer" (ngSubmit)="postComment()">
+        <textarea
+          rows="1"
+          class="composer-input"
+          [class.is-expanded]="composerExpanded()"
+          [ngModel]="commentBody()"
+          (ngModelChange)="commentBody.set($event)"
+          (focus)="composerFocused.set(true)"
+          (blur)="composerFocused.set(false)"
+          (keydown)="onComposerKeydown($event)"
+          name="commentBody"
+          aria-label="Add a comment"
+          placeholder="Add a comment…"
+        ></textarea>
+        @if (composerExpanded()) {
+          <div class="composer-foot">
+            <span class="composer-hint mono">Ctrl+Enter</span>
+            <button
+              mat-flat-button
+              type="submit"
+              [disabled]="!commentBody().trim() || posting()"
+            >
+              Post
+            </button>
+          </div>
+        }
+      </form>
+    </aside>
+  </div>
+}

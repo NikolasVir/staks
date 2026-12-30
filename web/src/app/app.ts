@@ -1,5 +1,7 @@
-import { ChangeDetectionStrategy, Component, effect, inject, signal } from '@angular/core';
-import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
+import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { filter, map, startWith } from 'rxjs';
 import { MatButtonModule } from '@angular/material/button';
 import { MatRippleModule } from '@angular/material/core';
 import { MatDialog } from '@angular/material/dialog';
@@ -19,7 +21,6 @@ import {
   selector: 'app-root',
   imports: [
     RouterLink,
-    RouterLinkActive,
     RouterOutlet,
     MatButtonModule,
     MatDividerModule,
@@ -42,6 +43,20 @@ export class App {
   private readonly dialog = inject(MatDialog);
 
   protected readonly mobileMenuOpen = signal(false);
+
+  private readonly currentUrl = toSignal(
+    this.router.events.pipe(
+      filter((e): e is NavigationEnd => e instanceof NavigationEnd),
+      map((e) => e.urlAfterRedirects),
+      startWith(this.router.url)
+    ),
+    { initialValue: this.router.url }
+  );
+
+  protected readonly isBoardActive = computed(() => {
+    const url = this.currentUrl();
+    return url.startsWith('/board') || url.startsWith('/tickets') || url.startsWith('/history');
+  });
 
   constructor() {
     void this.auth.checkStatus();

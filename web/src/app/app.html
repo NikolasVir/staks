@@ -50,12 +50,11 @@
         <a
           class="primary-link"
           routerLink="/board"
-          routerLinkActive="is-active"
-          #boardRla="routerLinkActive"
+          [class.is-active]="isBoardActive()"
           matRipple
           (click)="closeMobileMenu()"
         >
-          <span class="material-symbols-rounded row-icon" [class.filled]="boardRla.isActive">
+          <span class="material-symbols-rounded row-icon" [class.filled]="isBoardActive()">
             view_kanban
           </span>
           <span>Board</span>

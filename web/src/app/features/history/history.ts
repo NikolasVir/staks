@@ -4,11 +4,10 @@ import { Router, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatRippleModule } from '@angular/material/core';
-import { MatDialog } from '@angular/material/dialog';
 import { WorkspaceStore } from '../../core/data/workspace-store';
 import { formatRelativeTime } from '../../core/data/markdown';
 import { isTicketArchived, STATUS_MAP, Ticket } from '../../core/models/workspace.model';
-import { openTicketDialog } from '../../shared/dialogs/dialog-helpers';
+import { navigateToTicket } from '../../shared/dialogs/dialog-helpers';
 
 type HistoryScope = 'all' | 'archived' | 'done' | 'active';
 
@@ -21,7 +20,6 @@ type HistoryScope = 'all' | 'archived' | 'done' | 'active';
 })
 export class History {
   protected readonly store = inject(WorkspaceStore);
-  private readonly dialog = inject(MatDialog);
   private readonly router = inject(Router);
 
   protected readonly statusMap = STATUS_MAP;
@@ -65,6 +63,6 @@ export class History {
   });
 
   protected openTicket(id: string): void {
-    openTicketDialog(this.dialog, this.router, id);
+    navigateToTicket(this.router, id);
   }
 }

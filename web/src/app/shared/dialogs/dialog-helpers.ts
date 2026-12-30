@@ -7,9 +7,14 @@ import { SearchDialog } from './search-dialog/search-dialog';
 import { SettingsDialog } from './settings-dialog/settings-dialog';
 import { SearchHit } from '../../core/models/workspace.model';
 
-export function openTicketDialog(_dialog: MatDialog, router: Router, ticketId: string): void {
+export function navigateToTicket(
+  router: Router,
+  ticketId: string,
+  explicitReturnTo?: string
+): void {
   const current = router.url;
-  const returnTo = current.startsWith('/tickets/') ? '/board' : current || '/board';
+  const returnTo =
+    explicitReturnTo ?? (current.startsWith('/tickets/') ? '/board' : current || '/board');
   void router.navigate(['/tickets', ticketId], { state: { returnTo } });
 }
 
@@ -46,7 +51,7 @@ export function openSearchDialog(dialog: MatDialog, router: Router): void {
     if (hit.kind === 'wiki') {
       void router.navigate(['/wiki', hit.id]);
     } else {
-      openTicketDialog(dialog, router, hit.id);
+      navigateToTicket(router, hit.id);
     }
   });
 }

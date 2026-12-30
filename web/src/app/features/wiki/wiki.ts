@@ -29,9 +29,9 @@ import { WorkspaceStore } from '../../core/data/workspace-store';
 import { formatRelativeTime, renderMarkdown, slugify } from '../../core/data/markdown';
 import { STATUS_MAP } from '../../core/models/workspace.model';
 import {
+  navigateToTicket,
   openConfirmDialog,
   openCreateDialog,
-  openTicketDialog,
 } from '../../shared/dialogs/dialog-helpers';
 
 interface CategoryOption {
@@ -314,7 +314,7 @@ export class Wiki {
   }
 
   protected openTicket(ticketId: string): void {
-    openTicketDialog(this.dialog, this.router, ticketId);
+    navigateToTicket(this.router, ticketId);
   }
 
   protected jumpToHeading(id: string): void {

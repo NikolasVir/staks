@@ -8,7 +8,7 @@ export const routes: Routes = [
   },
   {
     path: 'tickets/:id',
-    loadComponent: () => import('./features/board/board').then((m) => m.Board),
+    loadComponent: () => import('./features/ticket/ticket').then((m) => m.TicketView),
   },
   {
     path: 'history',
