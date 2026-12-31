@@ -58,6 +58,8 @@ export class App {
     return url.startsWith('/board') || url.startsWith('/tickets') || url.startsWith('/history');
   });
 
+  protected readonly isFilesActive = computed(() => this.currentUrl().startsWith('/files'));
+
   constructor() {
     void this.auth.checkStatus();
 
@@ -110,6 +112,8 @@ export class App {
       this.router.navigate(['/board']);
     } else if (event.key === '2') {
       this.router.navigate(['/wiki']);
+    } else if (event.key === '3') {
+      this.router.navigate(['/files']);
     }
   }
 }

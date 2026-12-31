@@ -78,6 +78,50 @@ export interface APIKeyCreated extends APIKey {
   key: string;
 }
 
+export interface Attachment {
+  id: string;
+  filename: string;
+  mimeType: string;
+  sizeBytes: number;
+  sha256: string;
+  description: string;
+  uploadedBy: string;
+  createdAt: string;
+  updatedAt: string;
+  url: string;
+  markdown: string;
+}
+
+export function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  const units = ['KB', 'MB', 'GB'];
+  let val = bytes / 1024;
+  let i = 0;
+  while (val >= 1024 && i < units.length - 1) {
+    val /= 1024;
+    i++;
+  }
+  return `${val < 10 ? val.toFixed(1) : Math.round(val)} ${units[i]}`;
+}
+
+export function isPreviewableImage(mimeType: string): boolean {
+  return ['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/avif'].includes(
+    mimeType.toLowerCase()
+  );
+}
+
+export function isPreviewableText(mimeType: string): boolean {
+  const mt = mimeType.toLowerCase();
+  return (
+    mt.startsWith('text/') ||
+    mt === 'application/json' ||
+    mt === 'application/yaml' ||
+    mt === 'application/toml' ||
+    mt === 'application/xml' ||
+    mt === 'image/svg+xml'
+  );
+}
+
 export interface StatusMeta {
   key: TicketStatus;
   label: string;

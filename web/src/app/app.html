@@ -71,6 +71,21 @@
         </button>
       </div>
 
+      <div class="nav-row">
+        <a
+          class="primary-link"
+          routerLink="/files"
+          [class.is-active]="isFilesActive()"
+          matRipple
+          (click)="closeMobileMenu()"
+        >
+          <span class="material-symbols-rounded row-icon" [class.filled]="isFilesActive()">
+            attach_file
+          </span>
+          <span>Files</span>
+        </a>
+      </div>
+
       <mat-divider class="sidebar-divider" />
 
       <div class="wiki-section">

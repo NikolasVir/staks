@@ -1,0 +1,346 @@
+.files-page {
+  padding: 28px clamp(20px, 3vw, 40px) 56px;
+  max-width: 1240px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-height: 100dvh;
+
+  &.is-dragover .files-card {
+    outline: 2px dashed var(--mat-sys-primary);
+    outline-offset: 4px;
+    background: var(--mat-sys-surface-container);
+  }
+}
+
+.files-bar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.files-title-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.files-title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+.files-sub {
+  font-size: 13.5px;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.btn-icon {
+  font-size: 18px;
+  margin-inline-end: 6px;
+  vertical-align: middle;
+}
+
+.files-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.filter-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 240px;
+  flex: 1;
+  max-width: 340px;
+}
+
+.filter-icon {
+  position: absolute;
+  inset-inline-start: 12px;
+  font-size: 18px;
+  color: var(--mat-sys-on-surface-variant);
+  pointer-events: none;
+}
+
+.filter-input {
+  padding: 8px 12px 8px 38px;
+  font-size: 14px;
+}
+
+.files-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+
+  &.has-detail {
+    grid-template-columns: minmax(0, 1fr) 390px;
+  }
+}
+
+.files-card {
+  border-radius: 16px;
+  background: var(--mat-sys-surface-container-low);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.file-row {
+  border-top: 1px solid var(--mat-sys-outline-variant);
+  padding: 10px 14px;
+  cursor: pointer;
+  display: grid;
+  grid-template-columns: 38px 66px minmax(0, 1fr) 78px 82px auto;
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+  transition: background-color 150ms ease;
+
+  &:first-child {
+    border-top: 0;
+  }
+
+  &:hover {
+    background: var(--mat-sys-surface-container);
+  }
+
+  &.is-selected {
+    background: var(--mat-sys-secondary-container);
+  }
+}
+
+.file-icon-box {
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  background: var(--mat-sys-surface-container-high);
+  color: var(--mat-sys-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  flex: none;
+
+  .material-symbols-rounded {
+    font-size: 20px;
+  }
+}
+
+.file-thumb {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.file-id {
+  font-size: 12.5px;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.file-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 2px;
+}
+
+.file-name {
+  font-weight: 500;
+  color: var(--mat-sys-on-surface);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.file-desc {
+  font-size: 12px;
+  color: var(--mat-sys-on-surface-variant);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.file-meta,
+.file-time {
+  font-size: 12.5px;
+  color: var(--mat-sys-on-surface-variant);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.file-row-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+
+  .material-symbols-rounded {
+    font-size: 19px;
+  }
+}
+
+.danger-btn {
+  color: var(--mat-sys-error) !important;
+}
+
+.files-empty {
+  padding: 48px 16px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--mat-sys-outline);
+
+  .empty-icon {
+    font-size: 36px;
+  }
+}
+
+.detail-panel {
+  position: sticky;
+  top: 20px;
+  border-radius: 16px;
+  background: var(--mat-sys-surface-container-low);
+  border: 1px solid var(--mat-sys-outline-variant);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.detail-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.detail-head-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.detail-id {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--mat-sys-primary);
+}
+
+.detail-mime {
+  font-size: 12px;
+  color: var(--mat-sys-on-surface-variant);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.detail-preview {
+  border-radius: 12px;
+  background: var(--mat-sys-surface-container-lowest);
+  border: 1px solid var(--mat-sys-outline-variant);
+  overflow: hidden;
+  min-height: 120px;
+  max-height: 280px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.preview-img {
+  max-width: 100%;
+  max-height: 280px;
+  object-fit: contain;
+  display: block;
+}
+
+.preview-text {
+  width: 100%;
+  max-height: 280px;
+  margin: 0;
+  padding: 12px;
+  overflow: auto;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--mat-sys-on-surface);
+  white-space: pre;
+}
+
+.preview-placeholder {
+  padding: 24px 16px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.preview-big-icon {
+  font-size: 36px;
+  color: var(--mat-sys-primary);
+}
+
+.detail-links {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.detail-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.detail-form-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.detail-foot {
+  padding-top: 10px;
+  border-top: 1px solid var(--mat-sys-outline-variant);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+@media (max-width: 1020px) {
+  .files-workspace.has-detail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .detail-panel {
+    position: static;
+  }
+}
+
+@media (max-width: 720px) {
+  .file-row {
+    grid-template-columns: 36px minmax(0, 1fr) auto;
+  }
+  .file-id,
+  .file-meta,
+  .file-time {
+    display: none;
+  }
+}

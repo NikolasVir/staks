@@ -26,6 +26,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTabsModule } from '@angular/material/tabs';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { WorkspaceStore } from '../../core/data/workspace-store';
+import { extractClipboardFiles, insertMarkdownAtCursor } from '../../core/data/editor-upload';
 import { formatRelativeTime, renderMarkdown, slugify } from '../../core/data/markdown';
 import { STATUS_MAP } from '../../core/models/workspace.model';
 import {
@@ -74,6 +75,7 @@ export class Wiki {
   private readonly tocButtons = viewChildren<ElementRef<HTMLButtonElement>>('tocBtn');
   private readonly proseEl = viewChild<ElementRef<HTMLElement>>('proseEl');
   private readonly previewProseEl = viewChild<ElementRef<HTMLElement>>('previewProseEl');
+  private readonly editorEl = viewChild<ElementRef<HTMLTextAreaElement>>('editorEl');
 
   private readonly routeSlug = toSignal(
     this.route.paramMap.pipe(map((params) => params.get('slug'))),
@@ -89,6 +91,8 @@ export class Wiki {
 
   protected readonly isEditing = signal(false);
   protected readonly saving = signal(false);
+  protected readonly uploadingFile = signal(false);
+  protected readonly editorDragOver = signal(false);
   protected readonly draftTitle = signal('');
   protected readonly draftCategory = signal('');
   protected readonly draftContent = signal('');
@@ -311,6 +315,62 @@ export class Wiki {
       defaultKind: 'wiki',
       defaultCategoryPath: this.activePage()?.categoryPath,
     });
+  }
+
+  protected onEditorPaste(event: ClipboardEvent): void {
+    const files = extractClipboardFiles(event);
+    if (!files.length) return;
+    event.preventDefault();
+    void this.uploadToEditor(files);
+  }
+
+  protected onEditorDragOver(event: DragEvent): void {
+    if (!event.dataTransfer?.types.includes('Files')) return;
+    event.preventDefault();
+    this.editorDragOver.set(true);
+  }
+
+  protected onEditorDragLeave(): void {
+    this.editorDragOver.set(false);
+  }
+
+  protected onEditorDrop(event: DragEvent): void {
+    this.editorDragOver.set(false);
+    const files = Array.from(event.dataTransfer?.files ?? []);
+    if (!files.length) return;
+    event.preventDefault();
+    void this.uploadToEditor(files);
+  }
+
+  protected onAttachFileInput(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const files = Array.from(input.files ?? []);
+    input.value = '';
+    if (files.length) {
+      void this.uploadToEditor(files);
+    }
+  }
+
+  private async uploadToEditor(files: File[]): Promise<void> {
+    if (this.uploadingFile()) return;
+    this.uploadingFile.set(true);
+    try {
+      const snippets: string[] = [];
+      for (const f of files) {
+        const created = await this.store.uploadAttachment(f);
+        snippets.push(created.markdown);
+      }
+      insertMarkdownAtCursor(this.editorEl()?.nativeElement, this.draftContent, snippets.join('\n'));
+      this.snackBar.open(
+        snippets.length === 1 ? 'Uploaded file and inserted Markdown' : `Uploaded ${snippets.length} files`,
+        undefined,
+        { duration: 2200 }
+      );
+    } catch {
+      this.snackBar.open('File upload failed', undefined, { duration: 2600 });
+    } finally {
+      this.uploadingFile.set(false);
+    }
   }
 
   protected openTicket(ticketId: string): void {

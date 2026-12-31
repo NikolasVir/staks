@@ -146,15 +146,40 @@
             <mat-tab label="Write">
               <div class="editor-surface">
                 <textarea
+                  #editorEl
                   class="md-editor mono"
+                  [class.is-dragover]="editorDragOver()"
                   [ngModel]="draftDescription()"
                   (ngModelChange)="draftDescription.set($event)"
+                  (paste)="onUploadPaste($event, 'editor')"
+                  (dragover)="onUploadDragOver($event, 'editor')"
+                  (dragleave)="onUploadDragLeave('editor')"
+                  (drop)="onUploadDrop($event, 'editor')"
                   spellcheck="false"
                   aria-label="Ticket Markdown source"
-                  placeholder="Notes, commands, or [[wiki-slug]] / [[STK-1]] references…"
+                  placeholder="Notes, commands, [[wiki-slug]] / [[STK-1]] refs, or paste/drop files…"
                 ></textarea>
-                <div class="editor-footer mono">
-                  Ctrl+S to save · Esc to cancel · Link with [[slug]] or [[STK-1]]
+                <div class="editor-footer">
+                  <span class="mono">
+                    Ctrl+S to save · Esc to cancel · Paste or drop files
+                  </span>
+                  <input
+                    #ticketAttachInput
+                    type="file"
+                    multiple
+                    hidden
+                    (change)="onAttachInput($event, 'editor')"
+                  />
+                  <button
+                    mat-button
+                    type="button"
+                    class="attach-btn"
+                    [disabled]="uploadingFile()"
+                    (click)="ticketAttachInput.click()"
+                  >
+                    <span class="material-symbols-rounded btn-icon" aria-hidden="true">attach_file</span>
+                    {{ uploadingFile() ? 'Uploading…' : 'Attach file' }}
+                  </button>
                 </div>
               </div>
             </mat-tab>
@@ -219,25 +244,52 @@
 
       <form class="rail-composer" (ngSubmit)="postComment()">
         <textarea
+          #composerEl
           rows="1"
           class="composer-input"
           [class.is-expanded]="composerExpanded()"
+          [class.is-dragover]="composerDragOver()"
           [ngModel]="commentBody()"
           (ngModelChange)="commentBody.set($event)"
           (focus)="composerFocused.set(true)"
           (blur)="composerFocused.set(false)"
           (keydown)="onComposerKeydown($event)"
+          (paste)="onUploadPaste($event, 'composer')"
+          (dragover)="onUploadDragOver($event, 'composer')"
+          (dragleave)="onUploadDragLeave('composer')"
+          (drop)="onUploadDrop($event, 'composer')"
           name="commentBody"
           aria-label="Add a comment"
-          placeholder="Add a comment…"
+          placeholder="Add a comment… (paste or drop files)"
         ></textarea>
         @if (composerExpanded()) {
           <div class="composer-foot">
-            <span class="composer-hint mono">Ctrl+Enter</span>
+            <div class="composer-left">
+              <input
+                #commentAttachInput
+                type="file"
+                multiple
+                hidden
+                (change)="onAttachInput($event, 'composer')"
+              />
+              <button
+                mat-icon-button
+                type="button"
+                class="composer-attach-btn"
+                matTooltip="Attach file"
+                aria-label="Attach file"
+                [disabled]="uploadingFile()"
+                (mousedown)="$event.preventDefault()"
+                (click)="commentAttachInput.click()"
+              >
+                <span class="material-symbols-rounded">attach_file</span>
+              </button>
+              <span class="composer-hint mono">Ctrl+Enter</span>
+            </div>
             <button
               mat-flat-button
               type="submit"
-              [disabled]="!commentBody().trim() || posting()"
+              [disabled]="!commentBody().trim() || posting() || uploadingFile()"
             >
               Post
             </button>

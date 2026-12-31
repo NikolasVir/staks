@@ -131,14 +131,39 @@
             <mat-tab label="Write">
               <div class="editor-surface">
                 <textarea
+                  #editorEl
                   class="md-editor mono"
+                  [class.is-dragover]="editorDragOver()"
                   [ngModel]="draftContent()"
                   (ngModelChange)="draftContent.set($event)"
+                  (paste)="onEditorPaste($event)"
+                  (dragover)="onEditorDragOver($event)"
+                  (dragleave)="onEditorDragLeave()"
+                  (drop)="onEditorDrop($event)"
                   spellcheck="false"
                   aria-label="Markdown source"
-                  placeholder="Write Markdown…"
+                  placeholder="Write Markdown… (paste or drop files to attach)"
                 ></textarea>
-                <div class="editor-footer mono">Ctrl+S to save · Esc to cancel</div>
+                <div class="editor-footer">
+                  <span class="mono">Ctrl+S to save · Esc to cancel · Paste or drop files</span>
+                  <input
+                    #wikiAttachInput
+                    type="file"
+                    multiple
+                    hidden
+                    (change)="onAttachFileInput($event)"
+                  />
+                  <button
+                    mat-button
+                    type="button"
+                    class="attach-btn"
+                    [disabled]="uploadingFile()"
+                    (click)="wikiAttachInput.click()"
+                  >
+                    <span class="material-symbols-rounded btn-icon" aria-hidden="true">attach_file</span>
+                    {{ uploadingFile() ? 'Uploading…' : 'Attach file' }}
+                  </button>
+                </div>
               </div>
             </mat-tab>
             <mat-tab label="Preview">

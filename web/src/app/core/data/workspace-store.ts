@@ -2,6 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import {
+  Attachment,
   SearchHit,
   Ticket,
   TicketComment,
@@ -19,12 +20,14 @@ export class WorkspaceStore {
 
   private readonly _wikis = signal<WikiPage[]>([]);
   private readonly _tickets = signal<Ticket[]>([]);
+  private readonly _attachments = signal<Attachment[]>([]);
   private readonly _expandedFolders = signal<ReadonlySet<string>>(new Set());
   private readonly _loaded = signal(false);
   private readonly _error = signal<string | null>(null);
 
   readonly wikis = this._wikis.asReadonly();
   readonly tickets = this._tickets.asReadonly();
+  readonly attachments = this._attachments.asReadonly();
   readonly loaded = this._loaded.asReadonly();
   readonly error = this._error.asReadonly();
 
@@ -78,6 +81,7 @@ export class WorkspaceStore {
   clear(): void {
     this._wikis.set([]);
     this._tickets.set([]);
+    this._attachments.set([]);
     this._expandedFolders.set(new Set());
     this._loaded.set(false);
     this._error.set(null);
@@ -85,12 +89,14 @@ export class WorkspaceStore {
 
   async refresh(): Promise<void> {
     try {
-      const [wikis, tickets] = await Promise.all([
+      const [wikis, tickets, attachments] = await Promise.all([
         firstValueFrom(this.http.get<WikiPage[]>('/api/wiki')),
         firstValueFrom(this.http.get<Ticket[]>('/api/tickets')),
+        firstValueFrom(this.http.get<Attachment[]>('/api/attachments')),
       ]);
       this._wikis.set(wikis ?? []);
       this._tickets.set(tickets ?? []);
+      this._attachments.set(attachments ?? []);
       this._error.set(null);
 
       // Expand top-level folders on initial load
@@ -263,6 +269,50 @@ export class WorkspaceStore {
   async deleteTicket(id: string): Promise<void> {
     await firstValueFrom(this.http.delete(`/api/tickets/${encodeURIComponent(id)}`));
     this._tickets.update((list) => list.filter((t) => t.id !== id));
+  }
+
+  async uploadAttachment(file: File, description?: string): Promise<Attachment> {
+    const form = new FormData();
+    form.append('file', file, file.name);
+    if (description?.trim()) {
+      form.append('description', description.trim());
+    }
+    const created = await firstValueFrom(this.http.post<Attachment>('/api/attachments', form));
+    this._attachments.update((list) => [created, ...list]);
+    return created;
+  }
+
+  async updateAttachment(
+    id: string,
+    patch: { filename?: string; description?: string }
+  ): Promise<Attachment> {
+    const updated = await firstValueFrom(
+      this.http.patch<Attachment>(`/api/attachments/${encodeURIComponent(id)}`, patch)
+    );
+    this._attachments.update((list) => list.map((a) => (a.id === id ? updated : a)));
+    return updated;
+  }
+
+  async replaceAttachmentFile(id: string, file: File): Promise<Attachment> {
+    const form = new FormData();
+    form.append('file', file, file.name);
+    const updated = await firstValueFrom(
+      this.http.put<Attachment>(`/api/attachments/${encodeURIComponent(id)}/file`, form)
+    );
+    this._attachments.update((list) => list.map((a) => (a.id === id ? updated : a)));
+    return updated;
+  }
+
+  async deleteAttachment(id: string): Promise<void> {
+    await firstValueFrom(this.http.delete(`/api/attachments/${encodeURIComponent(id)}`));
+    this._attachments.update((list) => list.filter((a) => a.id !== id));
+  }
+
+  async fetchAttachmentText(id: string, sha256?: string): Promise<string> {
+    const url = sha256
+      ? `/api/attachments/${encodeURIComponent(id)}/file?v=${encodeURIComponent(sha256)}`
+      : `/api/attachments/${encodeURIComponent(id)}/file`;
+    return firstValueFrom(this.http.get(url, { responseType: 'text' }));
   }
 
   async search(query: string): Promise<SearchHit[]> {

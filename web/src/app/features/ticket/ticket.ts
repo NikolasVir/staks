@@ -23,6 +23,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTabsModule } from '@angular/material/tabs';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { WorkspaceStore } from '../../core/data/workspace-store';
+import { extractClipboardFiles, insertMarkdownAtCursor } from '../../core/data/editor-upload';
 import { formatRelativeTime, renderMarkdown } from '../../core/data/markdown';
 import {
   isTicketArchived,
@@ -64,6 +65,8 @@ export class TicketView {
   private readonly proseEl = viewChild<ElementRef<HTMLElement>>('proseEl');
   private readonly previewProseEl = viewChild<ElementRef<HTMLElement>>('previewProseEl');
   private readonly commentsFeedEl = viewChild<ElementRef<HTMLElement>>('commentsFeedEl');
+  private readonly editorEl = viewChild<ElementRef<HTMLTextAreaElement>>('editorEl');
+  private readonly composerEl = viewChild<ElementRef<HTMLTextAreaElement>>('composerEl');
 
   private readonly routeTicketId = toSignal(
     this.route.paramMap.pipe(map((params) => params.get('id'))),
@@ -87,6 +90,9 @@ export class TicketView {
 
   protected readonly isEditing = signal(false);
   protected readonly saving = signal(false);
+  protected readonly uploadingFile = signal(false);
+  protected readonly editorDragOver = signal(false);
+  protected readonly composerDragOver = signal(false);
   protected readonly draftTitle = signal('');
   protected readonly draftDescription = signal('');
 
@@ -310,6 +316,77 @@ export class TicketView {
       void this.postComment();
     } else if (event.key === 'Escape' && !this.commentBody().trim()) {
       (event.target as HTMLTextAreaElement).blur();
+    }
+  }
+
+  protected onUploadPaste(event: ClipboardEvent, target: 'editor' | 'composer'): void {
+    const files = extractClipboardFiles(event);
+    if (!files.length) return;
+    event.preventDefault();
+    void this.uploadToTarget(files, target);
+  }
+
+  protected onUploadDragOver(event: DragEvent, target: 'editor' | 'composer'): void {
+    if (!event.dataTransfer?.types.includes('Files')) return;
+    event.preventDefault();
+    if (target === 'editor') this.editorDragOver.set(true);
+    else this.composerDragOver.set(true);
+  }
+
+  protected onUploadDragLeave(target: 'editor' | 'composer'): void {
+    if (target === 'editor') this.editorDragOver.set(false);
+    else this.composerDragOver.set(false);
+  }
+
+  protected onUploadDrop(event: DragEvent, target: 'editor' | 'composer'): void {
+    this.onUploadDragLeave(target);
+    const files = Array.from(event.dataTransfer?.files ?? []);
+    if (!files.length) return;
+    event.preventDefault();
+    void this.uploadToTarget(files, target);
+  }
+
+  protected onAttachInput(event: Event, target: 'editor' | 'composer'): void {
+    const input = event.target as HTMLInputElement;
+    const files = Array.from(input.files ?? []);
+    input.value = '';
+    if (files.length) {
+      void this.uploadToTarget(files, target);
+    }
+  }
+
+  private async uploadToTarget(files: File[], target: 'editor' | 'composer'): Promise<void> {
+    if (this.uploadingFile()) return;
+    this.uploadingFile.set(true);
+    try {
+      const snippets: string[] = [];
+      for (const f of files) {
+        const created = await this.store.uploadAttachment(f);
+        snippets.push(created.markdown);
+      }
+      if (target === 'editor') {
+        insertMarkdownAtCursor(
+          this.editorEl()?.nativeElement,
+          this.draftDescription,
+          snippets.join('\n')
+        );
+      } else {
+        this.composerFocused.set(true);
+        insertMarkdownAtCursor(
+          this.composerEl()?.nativeElement,
+          this.commentBody,
+          snippets.join('\n')
+        );
+      }
+      this.snackBar.open(
+        snippets.length === 1 ? 'Uploaded file and inserted Markdown' : `Uploaded ${snippets.length} files`,
+        undefined,
+        { duration: 2200 }
+      );
+    } catch {
+      this.snackBar.open('File upload failed', undefined, { duration: 2600 });
+    } finally {
+      this.uploadingFile.set(false);
     }
   }
 

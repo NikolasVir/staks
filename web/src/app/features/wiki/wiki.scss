@@ -185,11 +185,27 @@
     outline: 2px solid var(--mat-sys-primary);
     outline-offset: -2px;
   }
+
+  &.is-dragover {
+    outline: 2px dashed var(--mat-sys-primary);
+    outline-offset: -2px;
+    background: var(--mat-sys-surface-container);
+  }
 }
 
 .editor-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
   font-size: 12.5px;
   color: var(--mat-sys-on-surface-variant);
+}
+
+.attach-btn {
+  height: 32px;
+  font-size: 13px;
 }
 
 // Linked Tickets Section

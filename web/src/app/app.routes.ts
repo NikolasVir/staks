@@ -15,6 +15,10 @@ export const routes: Routes = [
     loadComponent: () => import('./features/history/history').then((m) => m.History),
   },
   {
+    path: 'files',
+    loadComponent: () => import('./features/files/files').then((m) => m.Files),
+  },
+  {
     path: 'wiki',
     loadComponent: () => import('./features/wiki/wiki').then((m) => m.Wiki),
   },
