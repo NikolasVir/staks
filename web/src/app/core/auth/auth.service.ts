@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { APIKey, APIKeyCreated, AuthStatus } from '../models/workspace.model';
+import { APIKey, APIKeyCreated, AuthStatus, ServerSettings } from '../models/workspace.model';
 
 @Injectable({
   providedIn: 'root',
@@ -13,11 +13,13 @@ export class AuthService {
   private readonly _setupRequired = signal(false);
   private readonly _authenticated = signal(false);
   private readonly _user = signal<string | null>(null);
+  private readonly _serverName = signal('STAKS');
 
   readonly ready = this._ready.asReadonly();
   readonly setupRequired = this._setupRequired.asReadonly();
   readonly authenticated = this._authenticated.asReadonly();
   readonly user = this._user.asReadonly();
+  readonly serverName = this._serverName.asReadonly();
 
   async checkStatus(): Promise<void> {
     try {
@@ -70,9 +72,18 @@ export class AuthService {
     return firstValueFrom(this.http.delete<void>(`/api/keys/${id}`));
   }
 
+  async updateSettings(patch: { serverName: string }): Promise<ServerSettings> {
+    const res = await firstValueFrom(this.http.patch<ServerSettings>('/api/settings', patch));
+    this._serverName.set(res.serverName || 'STAKS');
+    return res;
+  }
+
   private applyStatus(status: AuthStatus): void {
     this._setupRequired.set(status.setupRequired);
     this._authenticated.set(status.authenticated);
     this._user.set(status.user ?? null);
+    if (status.serverName) {
+      this._serverName.set(status.serverName);
+    }
   }
 }

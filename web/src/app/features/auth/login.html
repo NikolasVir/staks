@@ -1,6 +1,9 @@
 <main class="auth-screen">
   <section class="auth-card" aria-label="Authentication">
-    <div class="auth-brand">STAKS</div>
+    <div class="auth-brand">
+      <img class="auth-brand-icon" src="favicon.svg" alt="" width="24" height="24" />
+      <span>{{ auth.serverName() }}</span>
+    </div>
     <h1 class="auth-title">
       {{ auth.setupRequired() ? 'Set owner password' : 'Sign in' }}
     </h1>

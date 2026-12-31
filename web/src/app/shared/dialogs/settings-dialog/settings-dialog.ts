@@ -30,9 +30,14 @@ export class SettingsDialog implements OnInit {
   protected readonly keys = signal<APIKey[]>([]);
   protected readonly loading = signal(true);
   protected readonly creating = signal(false);
+  protected readonly savingServerName = signal(false);
   protected readonly newlyCreatedKey = signal<{ name: string; key: string } | null>(null);
   protected readonly versionLabel = signal<string | null>(null);
   protected readonly mcpUrl = `${window.location.origin}/mcp`;
+
+  protected readonly serverForm = this.fb.nonNullable.group({
+    serverName: [this.auth.serverName(), [Validators.maxLength(64)]],
+  });
 
   protected readonly keyForm = this.fb.nonNullable.group({
     name: ['', [Validators.required]],
@@ -63,6 +68,29 @@ export class SettingsDialog implements OnInit {
       this.snackBar.open('Failed to load API keys', undefined, { duration: 2500 });
     } finally {
       this.loading.set(false);
+    }
+  }
+
+  protected isServerNameDirty(): boolean {
+    const draft = this.serverForm.controls.serverName.value.trim() || 'STAKS';
+    return draft !== this.auth.serverName();
+  }
+
+  protected async saveServerName(): Promise<void> {
+    if (this.serverForm.invalid || !this.isServerNameDirty() || this.savingServerName()) return;
+    this.savingServerName.set(true);
+    try {
+      const updated = await this.auth.updateSettings({
+        serverName: this.serverForm.controls.serverName.value.trim(),
+      });
+      this.serverForm.controls.serverName.setValue(updated.serverName);
+      this.snackBar.open(`Server name set to "${updated.serverName}"`, undefined, {
+        duration: 2200,
+      });
+    } catch {
+      this.snackBar.open('Failed to save server name', undefined, { duration: 2500 });
+    } finally {
+      this.savingServerName.set(false);
     }
   }
 

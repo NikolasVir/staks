@@ -64,6 +64,10 @@ export class App {
     void this.auth.checkStatus();
 
     effect(() => {
+      document.title = this.auth.serverName();
+    });
+
+    effect(() => {
       if (this.auth.authenticated()) {
         void this.store.refresh();
       } else {

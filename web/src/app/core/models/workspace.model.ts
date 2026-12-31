@@ -64,6 +64,11 @@ export interface AuthStatus {
   setupRequired: boolean;
   authenticated: boolean;
   user?: string;
+  serverName?: string;
+}
+
+export interface ServerSettings {
+  serverName: string;
 }
 
 export interface APIKey {

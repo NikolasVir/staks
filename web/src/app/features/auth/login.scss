@@ -17,10 +17,18 @@
 }
 
 .auth-brand {
-  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 14px;
   font-weight: 600;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
   color: var(--mat-sys-primary);
+}
+
+.auth-brand-icon {
+  flex: none;
+  display: block;
 }
 
 .auth-title {

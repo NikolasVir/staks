@@ -8,6 +8,34 @@
 <mat-dialog-content class="settings-body">
   <section class="settings-section">
     <div class="section-head">
+      <h3>Instance</h3>
+      <p>Display name shown in the sidebar header and browser tab. Leave blank to reset to <code>STAKS</code>.</p>
+    </div>
+
+    <form class="create-key-row" [formGroup]="serverForm" (ngSubmit)="saveServerName()">
+      <input
+        type="text"
+        class="m3-modern-input"
+        formControlName="serverName"
+        maxlength="64"
+        placeholder="STAKS"
+        aria-label="Server name"
+        autocomplete="off"
+      />
+      <button
+        mat-flat-button
+        type="submit"
+        [disabled]="serverForm.invalid || !isServerNameDirty() || savingServerName()"
+      >
+        {{ savingServerName() ? 'Saving…' : 'Save' }}
+      </button>
+    </form>
+  </section>
+
+  <mat-divider />
+
+  <section class="settings-section">
+    <div class="section-head">
       <h3>Agent API Keys</h3>
       <p>Tokens authenticate REST (<code>/api/*</code>) and MCP (<code>/mcp</code>) and stamp their actor name on every write.</p>
     </div>

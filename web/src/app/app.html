@@ -13,7 +13,10 @@
       >
         <span class="material-symbols-rounded">menu</span>
       </button>
-      <span class="mobile-brand">STAKS</span>
+      <a class="mobile-brand" routerLink="/board" (click)="closeMobileMenu()">
+        <img class="brand-icon" src="favicon.svg" alt="" width="22" height="22" />
+        <span class="brand-name">{{ auth.serverName() }}</span>
+      </a>
       <button mat-icon-button type="button" aria-label="Search" (click)="openSearch()">
         <span class="material-symbols-rounded">search</span>
       </button>
@@ -29,7 +32,10 @@
       aria-label="Workspace navigation"
     >
       <div class="sidebar-top">
-        <span class="brand">STAKS</span>
+        <a class="brand" routerLink="/board" (click)="closeMobileMenu()">
+          <img class="brand-icon" src="favicon.svg" alt="" width="24" height="24" />
+          <span class="brand-name">{{ auth.serverName() }}</span>
+        </a>
       </div>
 
       <button
