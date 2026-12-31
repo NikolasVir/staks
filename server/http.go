@@ -14,7 +14,9 @@ type Server struct {
 	db             *sql.DB
 	defaultUser    string
 	webDir         string
+	publicURL      string
 	attachments    AttachmentStore
+	uploadTokens   *uploadTokenStore
 	maxUploadBytes int64
 	logger         *slog.Logger
 }
@@ -29,7 +31,9 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("POST /api/auth/login", s.handleAuthLogin)
 	mux.HandleFunc("POST /api/auth/logout", s.handleAuthLogout)
 
-	// Owner-only key management & backup export
+	// Owner-only settings, key management & backup export
+	mux.HandleFunc("GET /api/settings", s.requireAuth(s.handleGetSettings))
+	mux.HandleFunc("PATCH /api/settings", s.requireOwner(s.handlePatchSettings))
 	mux.HandleFunc("GET /api/keys", s.requireOwner(s.handleListKeys))
 	mux.HandleFunc("POST /api/keys", s.requireOwner(s.handleCreateKey))
 	mux.HandleFunc("DELETE /api/keys/{id}", s.requireOwner(s.handleDeleteKey))
@@ -53,6 +57,8 @@ func (s *Server) routes() http.Handler {
 
 	mux.HandleFunc("GET /api/attachments", s.requireAuth(s.handleListAttachments))
 	mux.HandleFunc("POST /api/attachments", s.requireAuth(s.handleCreateAttachment))
+	mux.HandleFunc("POST /api/attachments/upload-urls", s.requireAuth(s.handleCreateUploadURL))
+	mux.HandleFunc("POST /api/attachments/upload/{token}", s.handleTokenUpload)
 	mux.HandleFunc("GET /api/attachments/{id}", s.requireAuth(s.handleGetAttachment))
 	mux.HandleFunc("GET /api/attachments/{id}/file", s.requireAuth(s.handleGetAttachmentFile))
 	mux.HandleFunc("PATCH /api/attachments/{id}", s.requireAuth(s.handlePatchAttachment))

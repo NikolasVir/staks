@@ -22,6 +22,8 @@ const (
 	sessionTTL        = 30 * 24 * time.Hour
 	pbkdf2Iterations  = 210_000
 	minPasswordLen    = 8
+	defaultServerName = "STAKS"
+	maxServerNameLen  = 64
 )
 
 type authContextKey struct{}
@@ -57,6 +59,39 @@ func (s *Server) ownerUsername(ctx context.Context) string {
 		return v
 	}
 	return s.defaultUser
+}
+
+func (s *Server) serverName(ctx context.Context) string {
+	var v string
+	if err := s.db.QueryRowContext(ctx, `SELECT value FROM meta WHERE key = 'server_name'`).Scan(&v); err == nil {
+		if trimmed := strings.TrimSpace(v); trimmed != "" {
+			return trimmed
+		}
+	}
+	return defaultServerName
+}
+
+func (s *Server) setServerName(ctx context.Context, raw string) (string, error) {
+	name := strings.TrimSpace(raw)
+	if len([]rune(name)) > maxServerNameLen {
+		return "", fmt.Errorf("%w: serverName cannot exceed %d characters", errBadRequest, maxServerNameLen)
+	}
+	if name == "" {
+		if _, err := s.db.ExecContext(ctx, `DELETE FROM meta WHERE key = 'server_name'`); err != nil {
+			return "", err
+		}
+		return defaultServerName, nil
+	}
+	_, err := s.db.ExecContext(
+		ctx,
+		`INSERT INTO meta (key, value) VALUES ('server_name', ?)
+		 ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+		name,
+	)
+	if err != nil {
+		return "", err
+	}
+	return name, nil
 }
 
 func (s *Server) setOwnerCredentials(ctx context.Context, username, password string) error {
@@ -257,6 +292,7 @@ func (s *Server) handleAuthStatus(w http.ResponseWriter, r *http.Request) {
 		SetupRequired: !configured,
 		Authenticated: ok,
 		User:          id.Actor,
+		ServerName:    s.serverName(r.Context()),
 	})
 }
 
@@ -295,6 +331,7 @@ func (s *Server) handleAuthSetup(w http.ResponseWriter, r *http.Request) {
 		SetupRequired: false,
 		Authenticated: true,
 		User:          username,
+		ServerName:    s.serverName(r.Context()),
 	})
 }
 
@@ -327,7 +364,36 @@ func (s *Server) handleAuthLogin(w http.ResponseWriter, r *http.Request) {
 		SetupRequired: false,
 		Authenticated: true,
 		User:          username,
+		ServerName:    s.serverName(r.Context()),
 	})
+}
+
+func (s *Server) handleGetSettings(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, ServerSettings{
+		ServerName: s.serverName(r.Context()),
+	})
+}
+
+func (s *Server) handlePatchSettings(w http.ResponseWriter, r *http.Request) {
+	var req patchSettingsReq
+	if err := decodeJSON(r, &req); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	name := s.serverName(r.Context())
+	if req.ServerName != nil {
+		updated, err := s.setServerName(r.Context(), *req.ServerName)
+		if errors.Is(err, errBadRequest) {
+			writeError(w, http.StatusBadRequest, strings.TrimPrefix(err.Error(), errBadRequest.Error()+": "))
+			return
+		}
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "failed to save settings")
+			return
+		}
+		name = updated
+	}
+	writeJSON(w, http.StatusOK, ServerSettings{ServerName: name})
 }
 
 func (s *Server) handleAuthLogout(w http.ResponseWriter, r *http.Request) {

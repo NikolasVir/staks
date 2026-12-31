@@ -24,6 +24,7 @@ func main() {
 	dbPath := flag.String("db", envOr("STAKS_DB", "./data/staks.db"), "SQLite database path")
 	uploadsDir := flag.String("uploads-dir", envOr("STAKS_UPLOADS_DIR", ""), "Directory for file attachments (defaults to <db-dir>/uploads)")
 	maxUploadMB := flag.Int64("max-upload-mb", envInt64Or("STAKS_MAX_UPLOAD_MB", defaultMaxUploadMB), "Maximum upload size in MB")
+	publicURL := flag.String("public-url", envOr("STAKS_PUBLIC_URL", ""), "Optional public base URL for generated upload links (auto-detected from request headers if empty)")
 	webDir := flag.String("web-dir", envOr("STAKS_WEB_DIR", ""), "Path to built Angular static files")
 	defaultUser := flag.String("default-user", envOr("STAKS_DEFAULT_USER", "admin"), "Default owner username")
 	flag.Parse()
@@ -55,7 +56,9 @@ func main() {
 		db:             db,
 		defaultUser:    *defaultUser,
 		webDir:         *webDir,
+		publicURL:      *publicURL,
 		attachments:    attachmentStore,
+		uploadTokens:   newUploadTokenStore(uploadTokenTTL),
 		maxUploadBytes: maxBytes,
 		logger:         logger,
 	}

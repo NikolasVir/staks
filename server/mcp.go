@@ -177,16 +177,30 @@ var mcpTools = []mcpToolDef{
 	},
 	{
 		Name:        "upload_attachment",
-		Description: "Upload a new file attachment (CSV, JSON, YAML, Markdown, logs, images, PDFs, etc.) and return its ID, URL, and ready-to-embed Markdown snippet.",
+		Description: "Upload a new text or small file attachment inline (CSV, JSON, YAML, Markdown, logs, configs) and return its ID, URL, and ready-to-embed Markdown snippet. For binary or large files (photos, screenshots, PDFs), prefer create_upload_url instead of inline base64.",
 		InputSchema: map[string]any{
 			"type":     "object",
 			"required": []string{"filename", "content"},
 			"properties": map[string]any{
-				"filename":    map[string]any{"type": "string", "description": "Filename including extension, e.g. metrics.csv or diagram.png"},
+				"filename":    map[string]any{"type": "string", "description": "Filename including extension, e.g. metrics.csv or notes.txt"},
 				"content":     map[string]any{"type": "string", "description": "File content as UTF-8 text (default) or base64 when encoding='base64'."},
 				"encoding":    map[string]any{"type": "string", "enum": []string{"utf8", "base64"}, "description": "Content encoding (defaults to utf8)."},
 				"mimeType":    map[string]any{"type": "string", "description": "Optional MIME type override."},
 				"description": map[string]any{"type": "string", "description": "Optional caption or alt text."},
+			},
+		},
+	},
+	{
+		Name:        "create_upload_url",
+		Description: "Mint a short-lived (120s), single-use, capability-scoped HTTP POST upload URL for binary or large files (photos, screenshots, PDFs, archives) without sending inline base64 or exposing Bearer API keys. Upload via curl (`curl -sS -X POST --data-binary @file <uploadUrl>` or `curl -sS -F file=@file <uploadUrl>`) or PowerShell (`Invoke-RestMethod -Method Post -InFile file -Uri <uploadUrl>`). Returns the created or replaced Attachment JSON on upload.",
+		InputSchema: map[string]any{
+			"type":     "object",
+			"required": []string{"filename"},
+			"properties": map[string]any{
+				"filename":    map[string]any{"type": "string", "description": "Filename including extension, e.g. label.jpg or report.pdf"},
+				"mimeType":    map[string]any{"type": "string", "description": "Optional MIME type override."},
+				"description": map[string]any{"type": "string", "description": "Optional caption or alt text."},
+				"replaceId":   map[string]any{"type": "string", "description": "Optional existing attachment ID (e.g. ATT-1) to replace its file bytes while keeping the same ID and URLs."},
 			},
 		},
 	},
@@ -271,7 +285,7 @@ func (s *Server) handleMCP(w http.ResponseWriter, r *http.Request) {
 			})
 			return
 		}
-		result, err := s.dispatchMCPTool(r.Context(), params.Name, params.Arguments, s.actorFromRequest(r))
+		result, err := s.dispatchMCPTool(r.Context(), params.Name, params.Arguments, s.actorFromRequest(r), s.publicBaseURL(r))
 		if err != nil {
 			writeJSON(w, http.StatusOK, rpcResponse{
 				JSONRPC: "2.0",
@@ -300,7 +314,7 @@ func (s *Server) handleMCP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (s *Server) dispatchMCPTool(ctx context.Context, name string, rawArgs json.RawMessage, actor string) (any, error) {
+func (s *Server) dispatchMCPTool(ctx context.Context, name string, rawArgs json.RawMessage, actor, baseURL string) (any, error) {
 	if len(rawArgs) == 0 {
 		rawArgs = json.RawMessage("{}")
 	}
@@ -470,6 +484,13 @@ func (s *Server) dispatchMCPTool(ctx context.Context, name string, rawArgs json.
 			return nil, err
 		}
 		return s.createAttachment(ctx, a.Filename, a.MimeType, a.Description, data, actor)
+
+	case "create_upload_url":
+		var a createUploadURLReq
+		if err := json.Unmarshal(rawArgs, &a); err != nil {
+			return nil, err
+		}
+		return s.createUploadURL(ctx, a, actor, baseURL)
 
 	case "update_attachment":
 		var a struct {

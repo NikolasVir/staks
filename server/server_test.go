@@ -43,6 +43,7 @@ func newTestServerWithDB(t *testing.T) (http.Handler, *http.Cookie, *sql.DB) {
 		defaultUser:    "admin",
 		webDir:         webDir,
 		attachments:    store,
+		uploadTokens:   newUploadTokenStore(uploadTokenTTL),
 		maxUploadBytes: 2 << 20,
 		logger:         slog.New(slog.NewTextHandler(io.Discard, nil)),
 	}
@@ -583,5 +584,230 @@ func TestAttachmentsCRUDAndMCP(t *testing.T) {
 	}
 	if gone := doReq(t, h, "GET", "/api/attachments/ATT-3", nil, cookie, ""); gone.Code != http.StatusNotFound {
 		t.Fatalf("expected 404 after delete, got %d", gone.Code)
+	}
+}
+
+func TestUploadURLTokenAndMCP(t *testing.T) {
+	dbPath := filepath.Join(t.TempDir(), "staks.db")
+	db, err := openDB(dbPath)
+	if err != nil {
+		t.Fatalf("openDB: %v", err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+
+	store, err := newLocalAttachmentStore(filepath.Join(t.TempDir(), "uploads"))
+	if err != nil {
+		t.Fatalf("newLocalAttachmentStore: %v", err)
+	}
+	tokens := newUploadTokenStore(60 * time.Second)
+	fakeNow := time.Date(2026, 12, 31, 15, 0, 0, 0, time.UTC)
+	tokens.now = func() time.Time { return fakeNow }
+
+	srv := &Server{
+		db:             db,
+		defaultUser:    "admin",
+		attachments:    store,
+		uploadTokens:   tokens,
+		maxUploadBytes: 1024, // 1 KiB limit for size-cap test
+		logger:         slog.New(slog.NewTextHandler(io.Discard, nil)),
+	}
+	h := srv.routes()
+
+	// Setup owner & mint agent API key
+	setupRec := doReq(t, h, "POST", "/api/auth/setup", map[string]any{
+		"username": "admin",
+		"password": "test-password-123",
+	}, nil, "")
+	cookie := setupRec.Result().Cookies()[0]
+	keyRec := doReq(t, h, "POST", "/api/keys", map[string]any{"name": "upload-bot"}, cookie, "")
+	var key APIKeyCreated
+	_ = json.Unmarshal(keyRec.Body.Bytes(), &key)
+
+	// 1. Mint upload URL via MCP with X-Forwarded headers
+	mcpBody, _ := json.Marshal(map[string]any{
+		"jsonrpc": "2.0",
+		"id":      1,
+		"method":  "tools/call",
+		"params": map[string]any{
+			"name": "create_upload_url",
+			"arguments": map[string]any{
+				"filename":    "serial-label.jpg",
+				"description": "Drive serial label",
+			},
+		},
+	})
+	mcpReq := httptest.NewRequest("POST", "http://127.0.0.1:8083/mcp", bytes.NewReader(mcpBody))
+	mcpReq.Header.Set("Content-Type", "application/json")
+	mcpReq.Header.Set("Authorization", "Bearer "+key.Key)
+	mcpReq.Header.Set("X-Forwarded-Proto", "https")
+	mcpReq.Header.Set("X-Forwarded-Host", "staks.example.com")
+	mcpRec := httptest.NewRecorder()
+	h.ServeHTTP(mcpRec, mcpReq)
+	if mcpRec.Code != http.StatusOK {
+		t.Fatalf("MCP create_upload_url status=%d body=%s", mcpRec.Code, mcpRec.Body.String())
+	}
+	var rpcResp struct {
+		Result struct {
+			IsError bool `json:"isError"`
+			Content []struct {
+				Text string `json:"text"`
+			} `json:"content"`
+		} `json:"result"`
+	}
+	_ = json.Unmarshal(mcpRec.Body.Bytes(), &rpcResp)
+	if rpcResp.Result.IsError {
+		t.Fatalf("MCP create_upload_url returned error: %s", mcpRec.Body.String())
+	}
+	var minted UploadURLResponse
+	_ = json.Unmarshal([]byte(rpcResp.Result.Content[0].Text), &minted)
+	if !strings.HasPrefix(minted.UploadURL, "https://staks.example.com/api/attachments/upload/") {
+		t.Fatalf("unexpected uploadUrl: %q", minted.UploadURL)
+	}
+	if minted.Method != "POST" || minted.MaxBytes != 1024 {
+		t.Fatalf("unexpected UploadURLResponse: %+v", minted)
+	}
+
+	// 2. Upload raw JPEG bytes to the one-time URL WITHOUT any cookie or Bearer header
+	jpegBytes := []byte{0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 'J', 'F', 'I', 'F', 0x00, 0x01}
+	rawReq := httptest.NewRequest("POST", minted.UploadPath, bytes.NewReader(jpegBytes))
+	rawReq.Header.Set("Content-Type", "application/octet-stream")
+	rawRec := httptest.NewRecorder()
+	h.ServeHTTP(rawRec, rawReq)
+	if rawRec.Code != http.StatusCreated {
+		t.Fatalf("raw token upload failed: status=%d body=%s", rawRec.Code, rawRec.Body.String())
+	}
+	var att Attachment
+	_ = json.Unmarshal(rawRec.Body.Bytes(), &att)
+	if att.ID != "ATT-1" || att.Filename != "serial-label.jpg" || att.MimeType != "image/jpeg" || att.UploadedBy != "upload-bot" {
+		t.Fatalf("unexpected uploaded attachment: %+v", att)
+	}
+	if att.Markdown != "![Drive serial label](/api/attachments/ATT-1/file)" {
+		t.Fatalf("unexpected markdown: %q", att.Markdown)
+	}
+
+	// Verify stored bytes match
+	gotFile := doReq(t, h, "GET", "/api/attachments/ATT-1/file", nil, cookie, "")
+	if gotFile.Code != http.StatusOK || !bytes.Equal(gotFile.Body.Bytes(), jpegBytes) {
+		t.Fatalf("downloaded bytes mismatch: status=%d len=%d", gotFile.Code, gotFile.Body.Len())
+	}
+
+	// 3. Replaying the same single-use token MUST fail with 401
+	replayReq := httptest.NewRequest("POST", minted.UploadPath, bytes.NewReader(jpegBytes))
+	replayRec := httptest.NewRecorder()
+	h.ServeHTTP(replayRec, replayReq)
+	if replayRec.Code != http.StatusUnauthorized {
+		t.Fatalf("expected 401 on token replay, got %d", replayRec.Code)
+	}
+
+	// 4. Multipart upload + replaceId via REST POST /api/attachments/upload-urls
+	repMintRec := doReq(t, h, "POST", "/api/attachments/upload-urls", map[string]any{
+		"filename":  "serial-label-v2.jpg",
+		"replaceId": "ATT-1",
+	}, nil, key.Key)
+	if repMintRec.Code != http.StatusCreated {
+		t.Fatalf("REST create upload URL failed: %d %s", repMintRec.Code, repMintRec.Body.String())
+	}
+	var repMinted UploadURLResponse
+	_ = json.Unmarshal(repMintRec.Body.Bytes(), &repMinted)
+
+	var mp bytes.Buffer
+	mw := multipart.NewWriter(&mp)
+	fw, _ := mw.CreateFormFile("file", "ignored.jpg")
+	jpegV2 := append(append([]byte{}, jpegBytes...), 0xFF, 0xD9)
+	_, _ = fw.Write(jpegV2)
+	_ = mw.Close()
+
+	mpReq := httptest.NewRequest("POST", repMinted.UploadPath, &mp)
+	mpReq.Header.Set("Content-Type", mw.FormDataContentType())
+	mpRec := httptest.NewRecorder()
+	h.ServeHTTP(mpRec, mpReq)
+	if mpRec.Code != http.StatusOK {
+		t.Fatalf("multipart replace token upload failed: %d %s", mpRec.Code, mpRec.Body.String())
+	}
+	var replaced Attachment
+	_ = json.Unmarshal(mpRec.Body.Bytes(), &replaced)
+	if replaced.ID != "ATT-1" || replaced.Filename != "serial-label-v2.jpg" || replaced.SHA256 == att.SHA256 {
+		t.Fatalf("unexpected replaced attachment: %+v", replaced)
+	}
+
+	// 5. Invalid replaceId fails fast with 404 at mint time
+	badMint := doReq(t, h, "POST", "/api/attachments/upload-urls", map[string]any{
+		"filename":  "x.bin",
+		"replaceId": "ATT-999",
+	}, cookie, "")
+	if badMint.Code != http.StatusNotFound {
+		t.Fatalf("expected 404 for invalid replaceId, got %d", badMint.Code)
+	}
+
+	// 6. Expired token fails with 401
+	expMintRec := doReq(t, h, "POST", "/api/attachments/upload-urls", map[string]any{
+		"filename": "late.bin",
+	}, cookie, "")
+	var expMinted UploadURLResponse
+	_ = json.Unmarshal(expMintRec.Body.Bytes(), &expMinted)
+	fakeNow = fakeNow.Add(61 * time.Second)
+	expReq := httptest.NewRequest("POST", expMinted.UploadPath, bytes.NewReader([]byte("hello")))
+	expRec := httptest.NewRecorder()
+	h.ServeHTTP(expRec, expReq)
+	if expRec.Code != http.StatusUnauthorized {
+		t.Fatalf("expected 401 for expired token, got %d", expRec.Code)
+	}
+
+	// 7. Oversized upload fails with 413
+	bigMintRec := doReq(t, h, "POST", "/api/attachments/upload-urls", map[string]any{
+		"filename": "too-big.bin",
+	}, cookie, "")
+	var bigMinted UploadURLResponse
+	_ = json.Unmarshal(bigMintRec.Body.Bytes(), &bigMinted)
+	bigReq := httptest.NewRequest("POST", bigMinted.UploadPath, bytes.NewReader(bytes.Repeat([]byte("A"), 2048)))
+	bigRec := httptest.NewRecorder()
+	h.ServeHTTP(bigRec, bigReq)
+	if bigRec.Code != http.StatusRequestEntityTooLarge {
+		t.Fatalf("expected 413 for oversized upload, got %d body=%s", bigRec.Code, bigRec.Body.String())
+	}
+}
+
+func TestServerNameSettings(t *testing.T) {
+	h, cookie := newTestServer(t)
+
+	// Default serverName is STAKS in /api/auth/status and /api/settings
+	stRec := doReq(t, h, "GET", "/api/auth/status", nil, nil, "")
+	var st AuthStatus
+	_ = json.Unmarshal(stRec.Body.Bytes(), &st)
+	if st.ServerName != "STAKS" {
+		t.Fatalf("expected default serverName=STAKS, got %q", st.ServerName)
+	}
+
+	// Owner updates serverName
+	updRec := doReq(t, h, "PATCH", "/api/settings", map[string]any{"serverName": "takos"}, cookie, "")
+	if updRec.Code != http.StatusOK {
+		t.Fatalf("PATCH /api/settings status=%d body=%s", updRec.Code, updRec.Body.String())
+	}
+	var cfg ServerSettings
+	_ = json.Unmarshal(updRec.Body.Bytes(), &cfg)
+	if cfg.ServerName != "takos" {
+		t.Fatalf("expected serverName=takos, got %q", cfg.ServerName)
+	}
+
+	// Reflected in /api/auth/status even when unauthenticated (for login screen)
+	stRec = doReq(t, h, "GET", "/api/auth/status", nil, nil, "")
+	_ = json.Unmarshal(stRec.Body.Bytes(), &st)
+	if st.ServerName != "takos" {
+		t.Fatalf("expected persisted serverName=takos, got %q", st.ServerName)
+	}
+
+	// Agent key cannot PATCH /api/settings (403)
+	keyRec := doReq(t, h, "POST", "/api/keys", map[string]any{"name": "bot"}, cookie, "")
+	var key APIKeyCreated
+	_ = json.Unmarshal(keyRec.Body.Bytes(), &key)
+	if forbidden := doReq(t, h, "PATCH", "/api/settings", map[string]any{"serverName": "nope"}, nil, key.Key); forbidden.Code != http.StatusForbidden {
+		t.Fatalf("expected 403 for agent PATCH /api/settings, got %d", forbidden.Code)
+	}
+
+	// Blank string resets to default STAKS
+	resetRec := doReq(t, h, "PATCH", "/api/settings", map[string]any{"serverName": "   "}, cookie, "")
+	_ = json.Unmarshal(resetRec.Body.Bytes(), &cfg)
+	if cfg.ServerName != "STAKS" {
+		t.Fatalf("expected reset serverName=STAKS, got %q", cfg.ServerName)
 	}
 }

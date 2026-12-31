@@ -82,6 +82,15 @@ type AuthStatus struct {
 	SetupRequired bool   `json:"setupRequired"`
 	Authenticated bool   `json:"authenticated"`
 	User          string `json:"user,omitempty"`
+	ServerName    string `json:"serverName"`
+}
+
+type ServerSettings struct {
+	ServerName string `json:"serverName"`
+}
+
+type patchSettingsReq struct {
+	ServerName *string `json:"serverName"`
 }
 
 type createTicketReq struct {
@@ -155,6 +164,23 @@ type uploadAttachmentJSONReq struct {
 type patchAttachmentReq struct {
 	Filename    *string `json:"filename"`
 	Description *string `json:"description"`
+}
+
+type createUploadURLReq struct {
+	Filename    string  `json:"filename"`
+	MimeType    string  `json:"mimeType,omitempty"`
+	Description *string `json:"description,omitempty"`
+	ReplaceID   string  `json:"replaceId,omitempty"`
+}
+
+type UploadURLResponse struct {
+	UploadURL  string `json:"uploadUrl"`
+	UploadPath string `json:"uploadPath"`
+	Method     string `json:"method"`
+	ExpiresAt  string `json:"expiresAt"`
+	MaxBytes   int64  `json:"maxBytes"`
+	Filename   string `json:"filename"`
+	ReplaceID  string `json:"replaceId,omitempty"`
 }
 
 func normalizeCategoryPath(path []string) []string {
