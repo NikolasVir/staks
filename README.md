@@ -5,12 +5,23 @@
 
 **Simple Ticketing and Knowledge System** — a self-hosted Kanban board and Markdown wiki built for both humans and AI agents (**Go**, **Angular 21**, **SQLite**).
 
+![STAKS Kanban Board](docs/screenshots/board.png)
+
 ## Highlights
 
-- **Kanban Board + History:** Four columns (**Backlog**, **In Progress**, **Blocked**, **Done**) with drag-and-drop, Markdown descriptions, comments, and shareable `/tickets/STK-N` permalinks. Done tickets stay on the board for 7 days before moving to **History** (nothing is auto-deleted).
-- **Markdown Wiki:** Nested categories, full-page Write/Preview editor, live outline, `[[wiki-slug]]` interlinking with automatic backlinks, and instant `Ctrl+K` FTS5 search.
-- **AI-First (MCP + REST):** Built-in Streamable HTTP `/mcp` endpoint and REST API with per-agent Bearer keys so every agent's writes are attributed automatically.
+- **Kanban Board & Full-Page Tickets:** Four columns (**Backlog**, **In Progress**, **Blocked**, **Done**) with drag-and-drop, a **Needs human** flag (`All` / `AI-ready` / `Needs human` filter) to separate hardware or manual tasks from AI-executable work, full-page ticket views with comments and shareable `/tickets/STK-N` permalinks, and a 7-day **Done** retention before moving to **History** (nothing is auto-deleted).
+- **Markdown Wiki:** Nested categories, full-page Write/Preview editor, live outline, bidirectional `[[wiki-slug]]` and `[[STK-N]]` interlinking with automatic backlinks, and instant `Ctrl+K` FTS5 search.
+- **AI-First (MCP + REST):** Built-in Streamable HTTP `/mcp` endpoint (9 compact tools) and REST API with per-agent Bearer keys so every agent's writes are attributed automatically.
 - **Self-Contained:** Owner password auth, one-click Markdown `.zip` export, and a single ~28 MB container backed by one SQLite file.
+
+<details>
+<summary>More screenshots (Ticket view &amp; Markdown Wiki)</summary>
+
+![STAKS Full-Page Ticket View](docs/screenshots/ticket.png)
+
+![STAKS Markdown Wiki](docs/screenshots/wiki.png)
+
+</details>
 
 ## Quickstart (Docker / Podman)
 
@@ -52,6 +63,8 @@ Mint a named API key in **Settings**, then configure your MCP client:
   }
 }
 ```
+
+**Available MCP tools:** `list_board`, `get_ticket`, `create_ticket`, `update_ticket`, `add_comment`, `list_wiki`, `get_wiki`, `upsert_wiki`, `search`.
 
 ## Development
 
