@@ -1,4 +1,4 @@
-# STAKS
+# <img src="web/public/favicon.svg" alt="" width="30" height="30" align="absmiddle" /> STAKS
 
 [![CI](https://github.com/NikolasVir/staks/actions/workflows/ci.yml/badge.svg)](https://github.com/NikolasVir/staks/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
