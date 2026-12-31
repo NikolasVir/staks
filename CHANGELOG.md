@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.4.0](https://github.com/NikolasVir/staks/compare/v1.3.0...v1.4.0) (2026-12-31)
+
+
+### Features
+
+* **server:** add file attachments api and mcp ([635df18](https://github.com/NikolasVir/staks/commit/635df189f7eb3dd0bbc179c78ef3e0544fff9a6c))
+* **web:** add files view and editor uploads ([bd33a5e](https://github.com/NikolasVir/staks/commit/bd33a5e28e5b162eded008241ae51c661239b3cd))
+* **web:** add sigma favicon and touch icon ([da10c7a](https://github.com/NikolasVir/staks/commit/da10c7aa2d39ba6bd45ce4b5e1dfd24f0dddc88e))
+
+
+### Bug Fixes
+
+* **web:** hide sidebar horizontal overflow ([84e30ba](https://github.com/NikolasVir/staks/commit/84e30bafd6aafac94718fd0a949323fcbb520653))
+
 ## [1.3.0](https://github.com/NikolasVir/staks/compare/v1.2.0...v1.3.0) (2026-12-30)
 
 
