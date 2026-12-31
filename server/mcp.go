@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -152,11 +153,79 @@ var mcpTools = []mcpToolDef{
 			},
 		},
 	},
+	{
+		Name:        "list_attachments",
+		Description: "List uploaded file attachments (id, filename, mimeType, sizeBytes, description, url, markdown, uploadedBy, updatedAt). Optional query filters by filename, description, id, or MIME type.",
+		InputSchema: map[string]any{
+			"type": "object",
+			"properties": map[string]any{
+				"query": map[string]any{"type": "string", "description": "Optional substring filter."},
+			},
+		},
+	},
+	{
+		Name:        "get_attachment",
+		Description: "Fetch attachment metadata by ID (e.g. ATT-1). Set includeContent=true to also read file content (returned as UTF-8 text for CSV/JSON/YAML/Markdown/logs/plain text up to 1 MiB, or base64 for binary files up to 512 KiB).",
+		InputSchema: map[string]any{
+			"type":     "object",
+			"required": []string{"id"},
+			"properties": map[string]any{
+				"id":             map[string]any{"type": "string", "description": "Attachment ID, e.g. ATT-1"},
+				"includeContent": map[string]any{"type": "boolean", "description": "Include file contents in the response."},
+			},
+		},
+	},
+	{
+		Name:        "upload_attachment",
+		Description: "Upload a new file attachment (CSV, JSON, YAML, Markdown, logs, images, PDFs, etc.) and return its ID, URL, and ready-to-embed Markdown snippet.",
+		InputSchema: map[string]any{
+			"type":     "object",
+			"required": []string{"filename", "content"},
+			"properties": map[string]any{
+				"filename":    map[string]any{"type": "string", "description": "Filename including extension, e.g. metrics.csv or diagram.png"},
+				"content":     map[string]any{"type": "string", "description": "File content as UTF-8 text (default) or base64 when encoding='base64'."},
+				"encoding":    map[string]any{"type": "string", "enum": []string{"utf8", "base64"}, "description": "Content encoding (defaults to utf8)."},
+				"mimeType":    map[string]any{"type": "string", "description": "Optional MIME type override."},
+				"description": map[string]any{"type": "string", "description": "Optional caption or alt text."},
+			},
+		},
+	},
+	{
+		Name:        "update_attachment",
+		Description: "Edit an attachment's filename, description, and/or replace its file content while keeping the same ATT-N ID and Markdown URLs.",
+		InputSchema: map[string]any{
+			"type":     "object",
+			"required": []string{"id"},
+			"properties": map[string]any{
+				"id":          map[string]any{"type": "string", "description": "Attachment ID, e.g. ATT-1"},
+				"filename":    map[string]any{"type": "string"},
+				"description": map[string]any{"type": "string"},
+				"content":     map[string]any{"type": "string", "description": "Optional replacement file content."},
+				"encoding":    map[string]any{"type": "string", "enum": []string{"utf8", "base64"}, "description": "Encoding for replacement content (defaults to utf8)."},
+				"mimeType":    map[string]any{"type": "string"},
+			},
+		},
+	},
+	{
+		Name:        "delete_attachment",
+		Description: "Permanently delete an attachment and its stored file by ID.",
+		InputSchema: map[string]any{
+			"type":     "object",
+			"required": []string{"id"},
+			"properties": map[string]any{
+				"id": map[string]any{"type": "string", "description": "Attachment ID, e.g. ATT-1"},
+			},
+		},
+	},
 }
 
 func (s *Server) handleMCP(w http.ResponseWriter, r *http.Request) {
+	maxBody := s.uploadLimitBytes()*4/3 + (1 << 20)
+	if maxBody < 4<<20 {
+		maxBody = 4 << 20
+	}
 	var req rpcRequest
-	if err := decodeJSON(r, &req); err != nil {
+	if err := decodeJSONLimit(r, &req, maxBody); err != nil {
 		writeJSON(w, http.StatusBadRequest, rpcResponse{
 			JSONRPC: "2.0",
 			Error:   &rpcError{Code: -32700, Message: "invalid JSON-RPC request: " + err.Error()},
@@ -342,6 +411,105 @@ func (s *Server) dispatchMCPTool(ctx context.Context, name string, rawArgs json.
 			return nil, err
 		}
 		return s.searchAll(ctx, a.Query)
+
+	case "list_attachments":
+		var a struct {
+			Query string `json:"query"`
+		}
+		if err := json.Unmarshal(rawArgs, &a); err != nil {
+			return nil, err
+		}
+		return s.listAttachments(ctx, a.Query)
+
+	case "get_attachment":
+		var a struct {
+			ID             string `json:"id"`
+			IncludeContent bool   `json:"includeContent"`
+		}
+		if err := json.Unmarshal(rawArgs, &a); err != nil {
+			return nil, err
+		}
+		if !a.IncludeContent {
+			return s.getAttachment(ctx, a.ID)
+		}
+		att, data, err := s.readAttachmentBytes(ctx, a.ID)
+		if err != nil {
+			return nil, err
+		}
+		out := AttachmentWithContent{Attachment: att}
+		if isTextAttachment(att.MimeType, data) {
+			if len(data) <= mcpMaxTextBytes {
+				out.Encoding = "utf8"
+				out.Content = string(data)
+			} else {
+				out.Note = fmt.Sprintf("text file exceeds %d KiB MCP inline limit; download via REST GET %s", mcpMaxTextBytes>>10, att.URL)
+			}
+		} else {
+			if len(data) <= mcpMaxBinaryBytes {
+				out.Encoding = "base64"
+				out.Content = base64.StdEncoding.EncodeToString(data)
+			} else {
+				out.Note = fmt.Sprintf("binary file exceeds %d KiB MCP inline limit; download via REST GET %s", mcpMaxBinaryBytes>>10, att.URL)
+			}
+		}
+		return out, nil
+
+	case "upload_attachment":
+		var a struct {
+			Filename    string `json:"filename"`
+			Content     string `json:"content"`
+			Encoding    string `json:"encoding"`
+			MimeType    string `json:"mimeType"`
+			Description string `json:"description"`
+		}
+		if err := json.Unmarshal(rawArgs, &a); err != nil {
+			return nil, err
+		}
+		data, err := decodeAttachmentContent(a.Content, a.Encoding)
+		if err != nil {
+			return nil, err
+		}
+		return s.createAttachment(ctx, a.Filename, a.MimeType, a.Description, data, actor)
+
+	case "update_attachment":
+		var a struct {
+			ID          string  `json:"id"`
+			Filename    *string `json:"filename"`
+			Description *string `json:"description"`
+			Content     *string `json:"content"`
+			Encoding    string  `json:"encoding"`
+			MimeType    string  `json:"mimeType"`
+		}
+		if err := json.Unmarshal(rawArgs, &a); err != nil {
+			return nil, err
+		}
+		if a.Content != nil {
+			data, err := decodeAttachmentContent(*a.Content, a.Encoding)
+			if err != nil {
+				return nil, err
+			}
+			fname := ""
+			if a.Filename != nil {
+				fname = *a.Filename
+			}
+			return s.replaceAttachmentFile(ctx, a.ID, fname, a.MimeType, a.Description, data, actor)
+		}
+		return s.updateAttachmentMeta(ctx, a.ID, patchAttachmentReq{
+			Filename:    a.Filename,
+			Description: a.Description,
+		}, actor)
+
+	case "delete_attachment":
+		var a struct {
+			ID string `json:"id"`
+		}
+		if err := json.Unmarshal(rawArgs, &a); err != nil {
+			return nil, err
+		}
+		if err := s.deleteAttachment(ctx, a.ID); err != nil {
+			return nil, err
+		}
+		return map[string]string{"deleted": a.ID}, nil
 
 	default:
 		return nil, fmt.Errorf("unknown tool: %s", name)

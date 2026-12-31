@@ -65,6 +65,21 @@ CREATE TABLE IF NOT EXISTS ticket_comments (
 
 CREATE INDEX IF NOT EXISTS idx_ticket_comments_ticket ON ticket_comments(ticket_id, id);
 
+CREATE TABLE IF NOT EXISTS attachments (
+	id          TEXT PRIMARY KEY,
+	filename    TEXT NOT NULL,
+	storage_key TEXT NOT NULL UNIQUE,
+	mime_type   TEXT NOT NULL,
+	size_bytes  INTEGER NOT NULL,
+	sha256      TEXT NOT NULL,
+	description TEXT NOT NULL DEFAULT '',
+	uploaded_by TEXT NOT NULL,
+	created_at  TEXT NOT NULL,
+	updated_at  TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_attachments_updated ON attachments(updated_at DESC);
+
 CREATE VIRTUAL TABLE IF NOT EXISTS wiki_fts USING fts5(
 	id UNINDEXED,
 	title,

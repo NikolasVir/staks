@@ -4,13 +4,16 @@ import (
 	"archive/zip"
 	"bytes"
 	"database/sql"
+	"encoding/base64"
 	"encoding/json"
 	"io"
 	"log/slog"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -29,11 +32,19 @@ func newTestServerWithDB(t *testing.T) (http.Handler, *http.Cookie, *sql.DB) {
 		t.Fatalf("write index.html: %v", err)
 	}
 
+	uploadsDir := filepath.Join(t.TempDir(), "uploads")
+	store, err := newLocalAttachmentStore(uploadsDir)
+	if err != nil {
+		t.Fatalf("newLocalAttachmentStore: %v", err)
+	}
+
 	srv := &Server{
-		db:          db,
-		defaultUser: "admin",
-		webDir:      webDir,
-		logger:      slog.New(slog.NewTextHandler(io.Discard, nil)),
+		db:             db,
+		defaultUser:    "admin",
+		webDir:         webDir,
+		attachments:    store,
+		maxUploadBytes: 2 << 20,
+		logger:         slog.New(slog.NewTextHandler(io.Discard, nil)),
 	}
 	h := srv.routes()
 
@@ -390,5 +401,187 @@ func TestNeedsHumanFlagAndFilters(t *testing.T) {
 	_ = json.Unmarshal(reorderRec.Body.Bytes(), &reordered)
 	if reordered.Author != origAuthor || reordered.UpdatedAt != origUpdated {
 		t.Fatalf("expected reorder to preserve author/updatedAt (%s, %s), got (%s, %s)", origAuthor, origUpdated, reordered.Author, reordered.UpdatedAt)
+	}
+}
+
+func TestAttachmentsCRUDAndMCP(t *testing.T) {
+	h, cookie := newTestServer(t)
+
+	// 1. Multipart upload of a CSV file
+	var mp bytes.Buffer
+	mw := multipart.NewWriter(&mp)
+	fw, err := mw.CreateFormFile("file", "metrics.csv")
+	if err != nil {
+		t.Fatalf("CreateFormFile: %v", err)
+	}
+	csvBody := "host,temp_c\ntakos,42\nnpc,51\n"
+	_, _ = fw.Write([]byte(csvBody))
+	_ = mw.WriteField("description", "Daily temperatures")
+	_ = mw.Close()
+
+	upReq := httptest.NewRequest("POST", "/api/attachments", &mp)
+	upReq.Header.Set("Content-Type", mw.FormDataContentType())
+	upReq.AddCookie(cookie)
+	upRec := httptest.NewRecorder()
+	h.ServeHTTP(upRec, upReq)
+	if upRec.Code != http.StatusCreated {
+		t.Fatalf("multipart upload failed: status=%d body=%s", upRec.Code, upRec.Body.String())
+	}
+	var csvAtt Attachment
+	_ = json.Unmarshal(upRec.Body.Bytes(), &csvAtt)
+	if csvAtt.ID != "ATT-1" || csvAtt.MimeType != "text/csv" || csvAtt.Filename != "metrics.csv" || csvAtt.Description != "Daily temperatures" {
+		t.Fatalf("unexpected csv attachment: %+v", csvAtt)
+	}
+	if csvAtt.Markdown != "[metrics.csv](/api/attachments/ATT-1/file)" {
+		t.Fatalf("unexpected markdown snippet: %q", csvAtt.Markdown)
+	}
+
+	// 2. Download + ETag 304 + forced download
+	fileRec := doReq(t, h, "GET", "/api/attachments/ATT-1/file", nil, cookie, "")
+	if fileRec.Code != http.StatusOK || fileRec.Body.String() != csvBody {
+		t.Fatalf("GET file failed: status=%d body=%q", fileRec.Code, fileRec.Body.String())
+	}
+	if fileRec.Header().Get("X-Content-Type-Options") != "nosniff" {
+		t.Fatalf("missing nosniff header")
+	}
+	etag := fileRec.Header().Get("ETag")
+	req304 := httptest.NewRequest("GET", "/api/attachments/ATT-1/file", nil)
+	req304.AddCookie(cookie)
+	req304.Header.Set("If-None-Match", etag)
+	rec304 := httptest.NewRecorder()
+	h.ServeHTTP(rec304, req304)
+	if rec304.Code != http.StatusNotModified {
+		t.Fatalf("expected 304 with matching ETag, got %d", rec304.Code)
+	}
+
+	// 3. XSS safety: uploaded HTML/SVG must force Content-Disposition: attachment
+	xssRec := doReq(t, h, "POST", "/api/attachments", map[string]any{
+		"filename": "poc.svg",
+		"content":  "<svg onload=alert(1)/>",
+	}, cookie, "")
+	if xssRec.Code != http.StatusCreated {
+		t.Fatalf("svg upload failed: %d %s", xssRec.Code, xssRec.Body.String())
+	}
+	svgFile := doReq(t, h, "GET", "/api/attachments/ATT-2/file", nil, cookie, "")
+	if !strings.HasPrefix(svgFile.Header().Get("Content-Disposition"), "attachment") {
+		t.Fatalf("expected attachment disposition for SVG, got %q", svgFile.Header().Get("Content-Disposition"))
+	}
+
+	// 4. PATCH metadata (rename & update description)
+	patchRec := doReq(t, h, "PATCH", "/api/attachments/ATT-1", map[string]any{
+		"filename":    "temps.csv",
+		"description": "Updated temps",
+	}, cookie, "")
+	if patchRec.Code != http.StatusOK {
+		t.Fatalf("PATCH attachment failed: %d %s", patchRec.Code, patchRec.Body.String())
+	}
+	_ = json.Unmarshal(patchRec.Body.Bytes(), &csvAtt)
+	if csvAtt.Filename != "temps.csv" || csvAtt.Description != "Updated temps" {
+		t.Fatalf("PATCH did not persist: %+v", csvAtt)
+	}
+
+	// 5. PUT replace file content keeps ID and updates SHA256
+	oldHash := csvAtt.SHA256
+	repRec := doReq(t, h, "PUT", "/api/attachments/ATT-1/file", map[string]any{
+		"content": "host,temp_c\ntakos,39\n",
+	}, cookie, "")
+	if repRec.Code != http.StatusOK {
+		t.Fatalf("PUT replace failed: %d %s", repRec.Code, repRec.Body.String())
+	}
+	_ = json.Unmarshal(repRec.Body.Bytes(), &csvAtt)
+	if csvAtt.ID != "ATT-1" || csvAtt.SHA256 == oldHash {
+		t.Fatalf("expected same ID and updated hash after replace: %+v", csvAtt)
+	}
+
+	// 6. Export zip includes attachments/
+	expRec := doReq(t, h, "GET", "/api/export", nil, cookie, "")
+	zr, err := zip.NewReader(bytes.NewReader(expRec.Body.Bytes()), int64(expRec.Body.Len()))
+	if err != nil {
+		t.Fatalf("invalid zip: %v", err)
+	}
+	foundAtt := false
+	for _, f := range zr.File {
+		if f.Name == "attachments/ATT-1-temps.csv" {
+			foundAtt = true
+		}
+	}
+	if !foundAtt {
+		t.Fatalf("expected attachments/ATT-1-temps.csv in zip export")
+	}
+
+	// 7. MCP full CRUD (upload UTF-8 CSV + binary base64 PNG, list, get content, update, delete)
+	keyRec := doReq(t, h, "POST", "/api/keys", map[string]any{"name": "att-bot"}, cookie, "")
+	var key APIKeyCreated
+	_ = json.Unmarshal(keyRec.Body.Bytes(), &key)
+
+	callMCP := func(id int, tool string, args map[string]any) map[string]any {
+		t.Helper()
+		rec := doReq(t, h, "POST", "/mcp", map[string]any{
+			"jsonrpc": "2.0",
+			"id":      id,
+			"method":  "tools/call",
+			"params":  map[string]any{"name": tool, "arguments": args},
+		}, nil, key.Key)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("MCP %s HTTP %d: %s", tool, rec.Code, rec.Body.String())
+		}
+		var resp struct {
+			Result struct {
+				IsError bool `json:"isError"`
+				Content []struct {
+					Text string `json:"text"`
+				} `json:"content"`
+			} `json:"result"`
+		}
+		_ = json.Unmarshal(rec.Body.Bytes(), &resp)
+		if resp.Result.IsError || len(resp.Result.Content) == 0 {
+			t.Fatalf("MCP %s error: %s", tool, rec.Body.String())
+		}
+		var parsed map[string]any
+		_ = json.Unmarshal([]byte(resp.Result.Content[0].Text), &parsed)
+		return parsed
+	}
+
+	// Upload binary PNG via base64
+	tinyPNG := []byte{0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D}
+	upPNG := callMCP(1, "upload_attachment", map[string]any{
+		"filename":    "shot.png",
+		"content":     base64.StdEncoding.EncodeToString(tinyPNG),
+		"encoding":    "base64",
+		"description": "Board shot",
+	})
+	if upPNG["id"] != "ATT-3" || upPNG["markdown"] != "![Board shot](/api/attachments/ATT-3/file)" {
+		t.Fatalf("unexpected MCP PNG upload: %+v", upPNG)
+	}
+
+	// Get CSV text content via MCP
+	gotCSV := callMCP(2, "get_attachment", map[string]any{"id": "ATT-1", "includeContent": true})
+	if gotCSV["encoding"] != "utf8" || gotCSV["content"] != "host,temp_c\ntakos,39\n" {
+		t.Fatalf("unexpected MCP CSV get_attachment: %+v", gotCSV)
+	}
+
+	// Get PNG binary content via MCP
+	gotPNG := callMCP(3, "get_attachment", map[string]any{"id": "ATT-3", "includeContent": true})
+	if gotPNG["encoding"] != "base64" || gotPNG["content"] != base64.StdEncoding.EncodeToString(tinyPNG) {
+		t.Fatalf("unexpected MCP PNG get_attachment: %+v", gotPNG)
+	}
+
+	// Update CSV content + description via MCP
+	updCSV := callMCP(4, "update_attachment", map[string]any{
+		"id":          "ATT-1",
+		"description": "Bot updated",
+		"content":     "host,temp_c\ntakos,38\n",
+	})
+	if updCSV["description"] != "Bot updated" || updCSV["uploadedBy"] != "att-bot" {
+		t.Fatalf("unexpected MCP update_attachment: %+v", updCSV)
+	}
+
+	// Delete via MCP and confirm 404 via REST
+	delRes := callMCP(5, "delete_attachment", map[string]any{"id": "ATT-3"})
+	if delRes["deleted"] != "ATT-3" {
+		t.Fatalf("unexpected MCP delete_attachment: %+v", delRes)
+	}
+	if gone := doReq(t, h, "GET", "/api/attachments/ATT-3", nil, cookie, ""); gone.Code != http.StatusNotFound {
+		t.Fatalf("expected 404 after delete, got %d", gone.Code)
 	}
 }

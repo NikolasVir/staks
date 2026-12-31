@@ -11,10 +11,12 @@ import (
 )
 
 type Server struct {
-	db          *sql.DB
-	defaultUser string
-	webDir      string
-	logger      *slog.Logger
+	db             *sql.DB
+	defaultUser    string
+	webDir         string
+	attachments    AttachmentStore
+	maxUploadBytes int64
+	logger         *slog.Logger
 }
 
 func (s *Server) routes() http.Handler {
@@ -48,6 +50,14 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("POST /api/tickets/{id}/comments", s.requireAuth(s.handleAddComment))
 
 	mux.HandleFunc("GET /api/search", s.requireAuth(s.handleSearch))
+
+	mux.HandleFunc("GET /api/attachments", s.requireAuth(s.handleListAttachments))
+	mux.HandleFunc("POST /api/attachments", s.requireAuth(s.handleCreateAttachment))
+	mux.HandleFunc("GET /api/attachments/{id}", s.requireAuth(s.handleGetAttachment))
+	mux.HandleFunc("GET /api/attachments/{id}/file", s.requireAuth(s.handleGetAttachmentFile))
+	mux.HandleFunc("PATCH /api/attachments/{id}", s.requireAuth(s.handlePatchAttachment))
+	mux.HandleFunc("PUT /api/attachments/{id}/file", s.requireAuth(s.handleReplaceAttachmentFile))
+	mux.HandleFunc("DELETE /api/attachments/{id}", s.requireAuth(s.handleDeleteAttachment))
 
 	// Stateless Streamable HTTP MCP endpoint
 	mux.HandleFunc("POST /mcp", s.requireAuth(s.handleMCP))
@@ -91,7 +101,11 @@ func writeError(w http.ResponseWriter, status int, message string) {
 }
 
 func decodeJSON(r *http.Request, dst any) error {
-	dec := json.NewDecoder(io.LimitReader(r.Body, 4<<20))
+	return decodeJSONLimit(r, dst, 4<<20)
+}
+
+func decodeJSONLimit(r *http.Request, dst any, maxBytes int64) error {
+	dec := json.NewDecoder(io.LimitReader(r.Body, maxBytes))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(dst); err != nil {
 		if errors.Is(err, io.EOF) {

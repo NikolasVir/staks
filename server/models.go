@@ -123,6 +123,40 @@ type createKeyReq struct {
 	Name string `json:"name"`
 }
 
+type Attachment struct {
+	ID          string `json:"id"`
+	Filename    string `json:"filename"`
+	MimeType    string `json:"mimeType"`
+	SizeBytes   int64  `json:"sizeBytes"`
+	SHA256      string `json:"sha256"`
+	Description string `json:"description"`
+	UploadedBy  string `json:"uploadedBy"`
+	CreatedAt   string `json:"createdAt"`
+	UpdatedAt   string `json:"updatedAt"`
+	URL         string `json:"url"`
+	Markdown    string `json:"markdown"`
+}
+
+type AttachmentWithContent struct {
+	Attachment
+	Encoding string `json:"encoding,omitempty"`
+	Content  string `json:"content,omitempty"`
+	Note     string `json:"note,omitempty"`
+}
+
+type uploadAttachmentJSONReq struct {
+	Filename    string  `json:"filename"`
+	Content     string  `json:"content"`
+	Encoding    string  `json:"encoding,omitempty"`
+	MimeType    string  `json:"mimeType,omitempty"`
+	Description *string `json:"description,omitempty"`
+}
+
+type patchAttachmentReq struct {
+	Filename    *string `json:"filename"`
+	Description *string `json:"description"`
+}
+
 func normalizeCategoryPath(path []string) []string {
 	out := make([]string, 0, len(path))
 	for _, seg := range path {

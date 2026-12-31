@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"fmt"
+	"io"
 	"net/http"
 	"path"
 	"strings"
@@ -62,6 +63,43 @@ func (s *Server) handleExport(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		_, _ = f.Write([]byte(body.String()))
+	}
+
+	if s.attachments != nil {
+		attRows, err := s.db.QueryContext(ctx, `SELECT id, filename, storage_key FROM attachments ORDER BY id ASC`)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "failed to load attachments for export")
+			return
+		}
+		defer attRows.Close()
+		for attRows.Next() {
+			var id, filename, key string
+			if err := attRows.Scan(&id, &filename, &key); err != nil {
+				writeError(w, http.StatusInternalServerError, "failed to scan attachments for export")
+				return
+			}
+			rc, err := s.attachments.Open(ctx, key)
+			if err != nil {
+				s.logger.Warn("skipping missing attachment in export", "id", id, "key", key, "err", err)
+				continue
+			}
+			f, err := zw.Create(path.Join("attachments", fmt.Sprintf("%s-%s", id, filename)))
+			if err != nil {
+				_ = rc.Close()
+				writeError(w, http.StatusInternalServerError, "failed to build archive")
+				return
+			}
+			_, copyErr := io.Copy(f, rc)
+			_ = rc.Close()
+			if copyErr != nil {
+				writeError(w, http.StatusInternalServerError, "failed to write attachment to archive")
+				return
+			}
+		}
+		if err := attRows.Err(); err != nil {
+			writeError(w, http.StatusInternalServerError, "failed to iterate attachments for export")
+			return
+		}
 	}
 
 	if err := zw.Close(); err != nil {
