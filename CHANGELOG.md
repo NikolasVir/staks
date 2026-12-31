@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.5.0](https://github.com/NikolasVir/staks/compare/v1.4.0...v1.5.0) (2026-12-31)
+
+
+### Features
+
+* **server:** add upload urls and server name ([271d78d](https://github.com/NikolasVir/staks/commit/271d78d0fd0a8ceb6e8705daaa1d43b7ec842150)), closes [#7](https://github.com/NikolasVir/staks/issues/7)
+* **web:** add brand icon and server name ui ([4ca90be](https://github.com/NikolasVir/staks/commit/4ca90bef8a14f88f338e2a0882ff42e8bb1951b5))
+
 ## [1.4.0](https://github.com/NikolasVir/staks/compare/v1.3.0...v1.4.0) (2026-12-31)
 
 
