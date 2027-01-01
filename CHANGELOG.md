@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.6.0](https://github.com/NikolasVir/staks/compare/v1.5.0...v1.6.0) (2027-01-01)
+
+
+### Features
+
+* **web:** add auto-refresh and copy fallback ([f7246c7](https://github.com/NikolasVir/staks/commit/f7246c770749bd04fb45a4dd175b0164584afbbe))
+
 ## [1.5.0](https://github.com/NikolasVir/staks/compare/v1.4.0...v1.5.0) (2026-12-31)
 
 
