@@ -9,6 +9,7 @@ import {
   inject,
   Injector,
   signal,
+  untracked,
   viewChild,
   viewChildren,
 } from '@angular/core';
@@ -26,6 +27,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTabsModule } from '@angular/material/tabs';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { WorkspaceStore } from '../../core/data/workspace-store';
+import { copyToClipboard } from '../../core/data/clipboard';
 import { extractClipboardFiles, insertMarkdownAtCursor } from '../../core/data/editor-upload';
 import { formatRelativeTime, renderMarkdown, slugify } from '../../core/data/markdown';
 import { STATUS_MAP } from '../../core/models/workspace.model';
@@ -88,6 +90,8 @@ export class Wiki {
     if (!list.length) return undefined;
     return (slug ? list.find((w) => w.id === slug) : undefined) ?? list[0];
   });
+
+  private readonly activePageId = computed(() => this.activePage()?.id ?? null);
 
   protected readonly isEditing = signal(false);
   protected readonly saving = signal(false);
@@ -156,8 +160,9 @@ export class Wiki {
 
   constructor() {
     effect(() => {
-      const page = this.activePage();
+      const id = this.activePageId();
       this.isEditing.set(false);
+      const page = untracked(() => (id ? this.store.getWiki(id) : undefined));
       if (page) {
         this.store.expandCategoryPath(page.categoryPath);
       }
@@ -292,7 +297,7 @@ export class Wiki {
     if (!page) return;
     const url = `${window.location.origin}/wiki/${encodeURIComponent(page.id)}`;
     try {
-      await navigator.clipboard.writeText(url);
+      await copyToClipboard(url);
       this.snackBar.open(`Copied link to ${page.title}`, undefined, { duration: 2200 });
     } catch {
       this.snackBar.open('Clipboard unavailable', undefined, { duration: 2200 });
@@ -303,7 +308,7 @@ export class Wiki {
     const page = this.activePage();
     if (!page) return;
     try {
-      await navigator.clipboard.writeText(`# ${page.title}\n\n${page.content}`);
+      await copyToClipboard(`# ${page.title}\n\n${page.content}`);
       this.snackBar.open('Copied Markdown to clipboard', undefined, { duration: 2200 });
     } catch {
       this.snackBar.open('Clipboard unavailable', undefined, { duration: 2200 });
@@ -407,7 +412,7 @@ export class Wiki {
     if (!btn) return;
     const code = btn.closest('.code-block')?.querySelector('pre code')?.textContent ?? '';
     try {
-      await navigator.clipboard.writeText(code);
+      await copyToClipboard(code);
       btn.textContent = 'Copied';
       btn.classList.add('is-copied');
       setTimeout(() => {

@@ -70,6 +70,7 @@ export class App {
     effect(() => {
       if (this.auth.authenticated()) {
         void this.store.refresh();
+        this.store.startAutoRefresh();
       } else {
         this.store.clear();
       }

@@ -25,6 +25,12 @@ export class WorkspaceStore {
   private readonly _loaded = signal(false);
   private readonly _error = signal<string | null>(null);
 
+  private refreshInFlight = false;
+  private pauseCount = 0;
+  private silentFailures = 0;
+  private pollTimer: ReturnType<typeof setInterval> | null = null;
+  private visibilityHandler: (() => void) | null = null;
+
   readonly wikis = this._wikis.asReadonly();
   readonly tickets = this._tickets.asReadonly();
   readonly attachments = this._attachments.asReadonly();
@@ -79,33 +85,93 @@ export class WorkspaceStore {
   });
 
   clear(): void {
+    this.stopAutoRefresh();
     this._wikis.set([]);
     this._tickets.set([]);
     this._attachments.set([]);
     this._expandedFolders.set(new Set());
     this._loaded.set(false);
     this._error.set(null);
+    this.silentFailures = 0;
   }
 
-  async refresh(): Promise<void> {
+  pausePolling(): void {
+    this.pauseCount++;
+  }
+
+  resumePolling(): void {
+    this.pauseCount = Math.max(0, this.pauseCount - 1);
+  }
+
+  startAutoRefresh(intervalMs = 5000): void {
+    if (this.pollTimer !== null) return;
+
+    this.pollTimer = setInterval(() => {
+      if (document.visibilityState === 'visible' && this.pauseCount === 0) {
+        void this.refresh(true);
+      }
+    }, intervalMs);
+
+    this.visibilityHandler = () => {
+      if (document.visibilityState === 'visible' && this.pauseCount === 0) {
+        void this.refresh(true);
+      }
+    };
+    document.addEventListener('visibilitychange', this.visibilityHandler);
+  }
+
+  stopAutoRefresh(): void {
+    if (this.pollTimer !== null) {
+      clearInterval(this.pollTimer);
+      this.pollTimer = null;
+    }
+    if (this.visibilityHandler !== null) {
+      document.removeEventListener('visibilitychange', this.visibilityHandler);
+      this.visibilityHandler = null;
+    }
+  }
+
+  async refresh(silent = false): Promise<void> {
+    if (this.refreshInFlight) return;
+    if (silent && this.pauseCount > 0) return;
+
+    this.refreshInFlight = true;
     try {
       const [wikis, tickets, attachments] = await Promise.all([
         firstValueFrom(this.http.get<WikiPage[]>('/api/wiki')),
         firstValueFrom(this.http.get<Ticket[]>('/api/tickets')),
         firstValueFrom(this.http.get<Attachment[]>('/api/attachments')),
       ]);
-      this._wikis.set(wikis ?? []);
-      this._tickets.set(tickets ?? []);
-      this._attachments.set(attachments ?? []);
+      // Discard stale background poll if a drag or mutation started mid-flight.
+      if (silent && this.pauseCount > 0) return;
+
+      const nextWikis = wikis ?? [];
+      const nextTickets = tickets ?? [];
+      const nextAttachments = attachments ?? [];
+
+      if (JSON.stringify(this._wikis()) !== JSON.stringify(nextWikis)) {
+        this._wikis.set(nextWikis);
+      }
+      if (JSON.stringify(this._tickets()) !== JSON.stringify(nextTickets)) {
+        this._tickets.set(nextTickets);
+      }
+      if (JSON.stringify(this._attachments()) !== JSON.stringify(nextAttachments)) {
+        this._attachments.set(nextAttachments);
+      }
+      this.silentFailures = 0;
       this._error.set(null);
 
       // Expand top-level folders on initial load
-      if (!this._loaded() && wikis?.length) {
-        this._expandedFolders.set(new Set(wikis.map((w) => w.categoryPath[0] ?? 'General')));
+      if (!this._loaded() && nextWikis.length) {
+        this._expandedFolders.set(new Set(nextWikis.map((w) => w.categoryPath[0] ?? 'General')));
       }
     } catch {
-      this._error.set('Unable to reach STAKS API');
+      this.silentFailures++;
+      if (!silent || !this._loaded() || this.silentFailures >= 2) {
+        this._error.set('Unable to reach STAKS API');
+      }
     } finally {
+      this.refreshInFlight = false;
       this._loaded.set(true);
     }
   }
@@ -220,6 +286,7 @@ export class WorkspaceStore {
       return next;
     });
 
+    this.pausePolling();
     try {
       const updated = await firstValueFrom(
         this.http.patch<Ticket>(`/api/tickets/${encodeURIComponent(id)}`, {
@@ -231,6 +298,8 @@ export class WorkspaceStore {
     } catch {
       this._tickets.set(snapshot);
       throw new Error('Failed to move ticket');
+    } finally {
+      this.resumePolling();
     }
   }
 

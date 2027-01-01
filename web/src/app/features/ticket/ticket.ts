@@ -23,6 +23,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTabsModule } from '@angular/material/tabs';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { WorkspaceStore } from '../../core/data/workspace-store';
+import { copyToClipboard } from '../../core/data/clipboard';
 import { extractClipboardFiles, insertMarkdownAtCursor } from '../../core/data/editor-upload';
 import { formatRelativeTime, renderMarkdown } from '../../core/data/markdown';
 import {
@@ -138,13 +139,15 @@ export class TicketView {
 
   constructor() {
     effect(() => {
-      const id = this.routeTicketId();
-      const loaded = this.store.loaded();
+      this.routeTicketId();
       this.isEditing.set(false);
       this.commentBody.set('');
       this.composerFocused.set(false);
+    });
 
-      if (loaded && id && !this.store.getTicket(id)) {
+    effect(() => {
+      const id = this.routeTicketId();
+      if (this.store.loaded() && id && !this.ticket()) {
         this.snackBar.open(`Ticket ${id} not found`, undefined, { duration: 2500 });
         void this.router.navigate(['/board'], { replaceUrl: true });
       }
@@ -271,7 +274,7 @@ export class TicketView {
     if (!t) return;
     const url = `${window.location.origin}/tickets/${encodeURIComponent(t.id)}`;
     try {
-      await navigator.clipboard.writeText(url);
+      await copyToClipboard(url);
       this.snackBar.open(`Copied link to ${t.id}`, undefined, { duration: 2200 });
     } catch {
       this.snackBar.open('Clipboard unavailable', undefined, { duration: 2200 });
@@ -282,7 +285,7 @@ export class TicketView {
     const t = this.ticket();
     if (!t) return;
     try {
-      await navigator.clipboard.writeText(`# ${t.id}: ${t.title}\n\n${t.description}`);
+      await copyToClipboard(`# ${t.id}: ${t.title}\n\n${t.description}`);
       this.snackBar.open('Copied Markdown to clipboard', undefined, { duration: 2200 });
     } catch {
       this.snackBar.open('Clipboard unavailable', undefined, { duration: 2200 });
@@ -419,7 +422,7 @@ export class TicketView {
     if (!btn) return;
     const code = btn.closest('.code-block')?.querySelector('pre code')?.textContent ?? '';
     try {
-      await navigator.clipboard.writeText(code);
+      await copyToClipboard(code);
       btn.textContent = 'Copied';
       btn.classList.add('is-copied');
       setTimeout(() => {

@@ -73,6 +73,8 @@
               class="ticket-card"
               cdkDrag
               [cdkDragData]="ticket"
+              (cdkDragStarted)="store.pausePolling()"
+              (cdkDragEnded)="store.resumePolling()"
               matRipple
               tabindex="0"
               role="button"

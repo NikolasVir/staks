@@ -7,6 +7,7 @@ import { MatDividerModule } from '@angular/material/divider';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { firstValueFrom } from 'rxjs';
 import { AuthService } from '../../../core/auth/auth.service';
+import { copyToClipboard } from '../../../core/data/clipboard';
 import { formatRelativeTime } from '../../../core/data/markdown';
 import { APIKey } from '../../../core/models/workspace.model';
 import { ConfirmDialog, ConfirmDialogData } from '../confirm-dialog/confirm-dialog';
@@ -114,7 +115,7 @@ export class SettingsDialog implements OnInit {
 
   protected async copyText(text: string, label: string): Promise<void> {
     try {
-      await navigator.clipboard.writeText(text);
+      await copyToClipboard(text);
       this.snackBar.open(`Copied ${label}`, undefined, { duration: 2000 });
     } catch {
       this.snackBar.open('Clipboard unavailable', undefined, { duration: 2000 });

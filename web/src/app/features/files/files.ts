@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
@@ -6,6 +6,7 @@ import { MatRippleModule } from '@angular/material/core';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { copyToClipboard } from '../../core/data/clipboard';
 import { formatRelativeTime } from '../../core/data/markdown';
 import { WorkspaceStore } from '../../core/data/workspace-store';
 import {
@@ -59,6 +60,8 @@ export class Files {
   protected readonly textPreviewNote = signal<string | null>(null);
 
   private previewSeq = 0;
+  private lastSelectedId: string | null = null;
+  private lastPreviewKey: string | null = null;
 
   protected readonly counts = computed(() => {
     const all = this.store.attachments();
@@ -107,15 +110,28 @@ export class Files {
   constructor() {
     effect(() => {
       const a = this.selected();
-      const seq = ++this.previewSeq;
       if (!a) {
+        this.lastSelectedId = null;
+        this.lastPreviewKey = null;
         this.textPreview.set(null);
         this.textPreviewNote.set(null);
         this.textPreviewLoading.set(false);
         return;
       }
-      this.editFilename.set(a.filename);
-      this.editDescription.set(a.description);
+
+      const selectionChanged = a.id !== this.lastSelectedId;
+      this.lastSelectedId = a.id;
+      if (selectionChanged || !untracked(() => this.metaDirty())) {
+        this.editFilename.set(a.filename);
+        this.editDescription.set(a.description);
+      }
+
+      const previewKey = `${a.id}:${a.sha256}`;
+      if (previewKey === this.lastPreviewKey) {
+        return;
+      }
+      this.lastPreviewKey = previewKey;
+      const seq = ++this.previewSeq;
 
       if (!isPreviewableText(a.mimeType)) {
         this.textPreview.set(null);
@@ -296,7 +312,7 @@ export class Files {
   protected async copyText(text: string, label: string, event?: Event): Promise<void> {
     event?.stopPropagation();
     try {
-      await navigator.clipboard.writeText(text);
+      await copyToClipboard(text);
       this.snackBar.open(`Copied ${label}`, undefined, { duration: 2000 });
     } catch {
       this.snackBar.open('Clipboard unavailable', undefined, { duration: 2000 });
